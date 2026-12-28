@@ -14,6 +14,7 @@ const WANT = {
 export function useCandid(onPhoto) {
   const cam = useRef({ stream: null, video: null, at: [], job: 0 });
   const urls = useRef([]);
+  const blobs = useRef([]); // the same photos, for saving to the album
   const [photos, setPhotos] = useState([]);
 
   const close = () => {
@@ -25,6 +26,7 @@ export function useCandid(onPhoto) {
   const clear = () => {
     urls.current.forEach((u) => URL.revokeObjectURL(u));
     urls.current = [];
+    blobs.current = [];
     setPhotos([]);
   };
   // ask for permission before the song, so the prompt never interrupts it
@@ -82,6 +84,7 @@ export function useCandid(onPhoto) {
         if (!blob) return;
         const url = URL.createObjectURL(blob);
         urls.current.push(url);
+        blobs.current.push(blob);
         setPhotos((p) => [...p, url]);
         onPhoto(blob);
       },
@@ -96,5 +99,6 @@ export function useCandid(onPhoto) {
     },
     [],
   );
-  return { photos, ask, open, close, clear, tick };
+  const files = () => blobs.current.slice();
+  return { photos, files, ask, open, close, clear, tick };
 }

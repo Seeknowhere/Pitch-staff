@@ -193,10 +193,12 @@ function RemixPlayer({ b }) {
             Battle remix
           </span>
           <span className="text-xs muted">
-            {Math.round(dur) < 60
-              ? "0:" + String(Math.round(dur)).padStart(2, "0")
-              : "1:00"}{" "}
-            · each line sung by whoever won it
+            {Math.floor(Math.round(dur) / 60) +
+              ":" +
+              String(Math.round(dur) % 60).padStart(2, "0")}{" "}
+            {b.kind === "youtube"
+              ? "· just your voices, each round sung by whoever won it"
+              : "· each line sung by whoever won it"}
           </span>
         </div>
       </div>
@@ -253,7 +255,9 @@ function DownloadRemix({ b }) {
           try {
             await saveBlob(b.remix, name);
             setMsg(
-              "Downloaded. If you post it, apps may mute it because of the song's music.",
+              b.kind === "youtube"
+                ? "Downloaded. It's just your voices, without the music."
+                : "Downloaded. If you post it, apps may mute it because of the song's music.",
             );
           } catch (e) {
             setMsg(
@@ -274,19 +278,24 @@ function DownloadRemix({ b }) {
 function Detail({ b, onBack }) {
   const photos = usePhotoUrls(b, 6);
   const [sure, setSure] = useState(false);
+  const yt = b.kind === "youtube";
   const rows = [
-    ["Lines won", b.you, b.opp],
+    [yt ? "Rounds won" : "Lines won", b.you, b.opp],
     [
       "Overall",
       b.myAvg != null ? b.myAvg + "%" : "—",
       b.theirAvg != null ? b.theirAvg + "%" : "—",
     ],
-    ["Perfect lines", b.myPerfect, b.theirPerfect],
-    [
-      "Best combo",
-      b.myCombo != null ? "×" + b.myCombo : "—",
-      b.theirCombo != null ? "×" + b.theirCombo : "—",
-    ],
+    [yt ? "Perfect rounds" : "Perfect lines", b.myPerfect, b.theirPerfect],
+    ...(yt
+      ? []
+      : [
+          [
+            "Best combo",
+            b.myCombo != null ? "×" + b.myCombo : "—",
+            b.theirCombo != null ? "×" + b.theirCombo : "—",
+          ],
+        ]),
   ];
   return (
     <section
