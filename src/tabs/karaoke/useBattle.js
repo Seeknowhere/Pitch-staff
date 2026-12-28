@@ -430,7 +430,12 @@ export function useBattle() {
           // their video is showing an ad or loading: wait here. If ours is doing the same,
           // leave it alone so the ad can finish.
           setStall({ peer: true });
-          if (!stalls.current.me && player.current) player.current.pause(m.pos);
+          if (!stalls.current.me && player.current) {
+            if (player.current.stuckToo && player.current.stuckToo()) {
+              setStall({ me: true });
+              send({ type: "stall", pos: m.pos });
+            } else player.current.pause(m.pos);
+          }
         } else if (m.type === "stallEnd") {
           setStall({ peer: false });
           // both recovered at the same moment: the host restarts the song
