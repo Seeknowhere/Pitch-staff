@@ -117,15 +117,15 @@ export function BattleJoin({ ctl, onBack }) {
         </button>
       </div>
       <p className="text-xs muted">
-        Your friend sees your name and scores. Candid photos and Battle remix
-        also send them photos of you and clips of your voice; you can turn both
-        off on the next screen. The video clip is off until you turn it on.
+        Your friend sees your name and scores. Tono also sends them candid
+        photos, a 3-second video clip without sound, and part of your voice
+        recording. You can turn each one off on the next screen.
       </p>
     </section>
   );
 }
 
-// the switch for the 3-second video clip (both lobbies); off unless you've turned it on
+// the switch for the 3-second video clip (both lobbies)
 export function ClipOption({ ctl }) {
   const b = ctl.state,
     peer = b.peer;
