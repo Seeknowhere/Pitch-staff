@@ -29,6 +29,9 @@ export function BattleResults({
   onRematch,
   onNewSong,
   onLeave,
+  unit = "line", // what a battle is counted in: "line" or "round" (YouTube)
+  note, // a line under the stats
+  canSave = true, // whether this battle can go in the album
 }) {
   // lines both of you sang, in song order
   const both = Object.keys(mine)
@@ -51,10 +54,10 @@ export function BattleResults({
         ? Math.sign(myAvg - theirAvg)
         : 0;
   const stats = [
-    ["Lines won", you, opp],
+    [unit === "round" ? "Rounds won" : "Lines won", you, opp],
     ["Overall score", myAvg, theirAvg, "%"],
-    ["Perfect lines (90%+)", count90(mine), count90(theirs)],
-    ["Best combo", myCombo, theirCombo, "", "×"],
+    [`Perfect ${unit}s (90%+)`, count90(mine), count90(theirs)],
+    ...(unit === "line" ? [["Best combo", myCombo, theirCombo, "", "×"]] : []),
   ];
   const fmtStat = (v, suf = "", pre = "") => (v == null ? "—" : pre + v + suf);
 
@@ -87,7 +90,7 @@ export function BattleResults({
           <span style={{ color: "#9cc4ff" }}>{opp}</span>
           <span className="muted text-sm" style={{ fontWeight: 500 }}>
             {" "}
-            lines
+            {unit}s
           </span>
         </span>
         {result < 0 && <span className="text-sm muted">Rematch?</span>}
@@ -124,6 +127,12 @@ export function BattleResults({
         ))}
       </div>
 
+      {note && (
+        <p className="text-xs muted" style={{ margin: 0, textAlign: "center" }}>
+          {note}
+        </p>
+      )}
+
       {(myPhotos.length > 0 || theirPhotos.length > 0) && (
         <CandidPhotos
           myName={myName}
@@ -158,48 +167,50 @@ export function BattleResults({
         </div>
       )}
 
-      <div className="battle-keep">
-        {albumState === "saved" ? (
-          <span
-            className="text-sm font-semibold"
-            style={{ color: "var(--good)" }}
-          >
-            Saved to your battle album ✓
-          </span>
-        ) : albumState === "saving" ? (
-          <span className="text-sm muted">Saving to your album…</span>
-        ) : albumState === "failed" ? (
-          <span className="text-sm" style={{ color: "var(--warn)" }}>
-            Couldn't save it. This phone may be out of space.
-          </span>
-        ) : (
-          <>
-            <button
-              className="btn"
-              style={{
-                justifyContent: "center",
-                minHeight: 48,
-                alignSelf: "stretch",
-              }}
-              disabled={!rivalHere || (keep && keep.me)}
-              onClick={onKeep}
+      {canSave && (
+        <div className="battle-keep">
+          {albumState === "saved" ? (
+            <span
+              className="text-sm font-semibold"
+              style={{ color: "var(--good)" }}
             >
-              {keep && keep.me && keep.peer
-                ? "Saving…"
-                : keep && keep.me
-                  ? "Waiting for " + rivalName + " to say yes…"
-                  : keep && keep.peer
-                    ? rivalName + " wants to keep this battle. Save it?"
-                    : "Save to album"}
-            </button>
-            <span className="text-xs muted">
-              Saved only if you both tap it: the photos, the remix and the
-              score, on each of your phones. You'll both be able to keep and
-              download the remix.
+              Saved to your battle album ✓
             </span>
-          </>
-        )}
-      </div>
+          ) : albumState === "saving" ? (
+            <span className="text-sm muted">Saving to your album…</span>
+          ) : albumState === "failed" ? (
+            <span className="text-sm" style={{ color: "var(--warn)" }}>
+              Couldn't save it. This phone may be out of space.
+            </span>
+          ) : (
+            <>
+              <button
+                className="btn"
+                style={{
+                  justifyContent: "center",
+                  minHeight: 48,
+                  alignSelf: "stretch",
+                }}
+                disabled={!rivalHere || (keep && keep.me)}
+                onClick={onKeep}
+              >
+                {keep && keep.me && keep.peer
+                  ? "Saving…"
+                  : keep && keep.me
+                    ? "Waiting for " + rivalName + " to say yes…"
+                    : keep && keep.peer
+                      ? rivalName + " wants to keep this battle. Save it?"
+                      : "Save to album"}
+              </button>
+              <span className="text-xs muted">
+                Saved only if you both tap it: the photos, the remix and the
+                score, on each of your phones. You'll both be able to keep and
+                download the remix.
+              </span>
+            </>
+          )}
+        </div>
+      )}
       <div className="flex flex-col gap-2">
         <button
           className="btn btn-primary"
@@ -222,7 +233,7 @@ export function BattleResults({
             disabled={!rivalHere}
             onClick={onNewSong}
           >
-            New song
+            {unit === "round" ? "New video" : "New song"}
           </button>
           <button
             className="btn btn-ghost"
