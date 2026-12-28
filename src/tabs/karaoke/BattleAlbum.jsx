@@ -1,6 +1,7 @@
 // The battle album: battles both singers chose to keep, as a scrapbook. The list shows each
 // battle as a little collage; tapping one opens its full collage, the remix and the scores.
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Flip } from "./Flip.jsx";
 import { Icon } from "../../components/Icon.jsx";
 import { saveBlob } from "../../lib/audio.js";
 import {
@@ -21,6 +22,8 @@ function when(t) {
 }
 const sizeOf = (b) =>
   [...b.myPhotos, ...b.theirPhotos].reduce((a, p) => a + (p.size || 0), 0) +
+  (b.myFlip ? b.myFlip.size : 0) +
+  (b.theirFlip ? b.theirFlip.size : 0) +
   (b.remix ? b.remix.size : 0);
 
 // your photos and theirs, taking turns, so the collage mixes both singers
@@ -370,10 +373,16 @@ function Detail({ b, onBack }) {
           <span className="mono">THE SONG</span>
           <b>{b.song || "Battle"}</b>
           <span className="mono">
-            {b.you} – {b.opp} lines
+            {b.you} – {b.opp} {yt ? "rounds" : "lines"}
           </span>
         </div>
       </div>
+      {(b.myFlip || b.theirFlip) && (
+        <div className="album-flips">
+          {b.myFlip && <Flip blob={b.myFlip} name={b.myName} />}
+          {b.theirFlip && <Flip blob={b.theirFlip} name={b.rival} />}
+        </div>
+      )}
       <RemixPlayer b={b} />
       <div className="album-stats" role="table" aria-label="Scores">
         <div role="row" className="head">

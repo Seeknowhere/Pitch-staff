@@ -24,6 +24,7 @@ import { KaraokeLine } from "./KaraokeLine.jsx";
 import { BattleResults } from "./BattleResults.jsx";
 import { pickRemix } from "./battleHighlights.js";
 import { renderSolo } from "./voiceRemix.js";
+import { clipMoment, clipNow, filmClip } from "../../lib/flipbook.js";
 import { saveBattle } from "../../lib/battleAlbum.js";
 
 const KARA_BEST_KEY = "pitchstaff.karabest.v1";
@@ -1096,6 +1097,8 @@ export function Karaoke({
   };
   useEffect(() => () => hl.current.stop && hl.current.stop(), []);
   // ---- battle album: saved only when both singers tapped "Save to album" ----
+  const [myFlip, setMyFlip] = useState(null); // your video clip, see lib/flipbook.js
+  const film = useRef({ at: null, stop: null, job: 0 });
   const [albumState, setAlbumState] = useState(null); // null | "saving" | "saved" | "failed"
   const savedRound = useRef(-1);
   const keepBoth = !!(
@@ -1161,6 +1164,8 @@ export function Karaoke({
           theirCombo: battle.peerFinal ? battle.peerFinal.bestCombo : null,
           myPhotos: myPhotoBlobs.current.slice(),
           theirPhotos: battleCtl.theirPhotoBlobs(),
+          myFlip,
+          theirFlip: battle.theirFlip || null,
           remix: r ? r.blob : null,
           remixDur: r ? r.dur : 0,
           remixSegs: remix
@@ -1190,8 +1195,13 @@ export function Karaoke({
     myPhotoUrls.current = [];
     myPhotoBlobs.current = [];
     setMyPhotos([]);
+    film.current.job++; // a clip still being put together is from the last song
+    setMyFlip(null);
   };
   const closeCamera = () => {
+    film.current.at = null;
+    if (film.current.stop) film.current.stop();
+    film.current.stop = null;
     const c = cam.current;
     if (c.stream) c.stream.getTracks().forEach((t) => t.stop());
     if (c.video) c.video.srcObject = null;
@@ -1221,7 +1231,8 @@ export function Karaoke({
     // 3 moments spread over the song (not the very start or end), at least 12 s apart
     const T = songEnd,
       ts = [];
-    for (let k = 0; k < 40 && ts.length < 3; k++) {
+    const photos = battleCtl && battleCtl.sharePhotos;
+    for (let k = 0; photos && k < 40 && ts.length < 3; k++) {
       const t = T * (0.12 + Math.random() * 0.8);
       if (ts.every((x) => Math.abs(x - t) > Math.min(12, T / 6))) ts.push(t);
     }
@@ -1239,6 +1250,8 @@ export function Karaoke({
         targets: ts.sort((a, b) => a - b),
         taken: 0,
       };
+      film.current.at =
+        battleCtl && battleCtl.shareClip ? clipMoment(T, ts) : null;
     } catch (e) {
       battleCtl && battleCtl.setCam("denied");
     }
@@ -1269,13 +1282,32 @@ export function Karaoke({
       0.72,
     );
   };
+  // is there a voice on the mic right now?
+  const singingNow = () => {
+    const { an } = mic.current;
+    if (!an) return false;
+    const d = new Float32Array(an.fftSize);
+    an.getFloatTimeDomainData(d);
+    return Math.sqrt(d.reduce((a, x) => a + x * x, 0) / d.length) > micGate();
+  };
   // while the battle song plays, take each photo when the song reaches its moment
   useEffect(() => {
     if (!playing || !battleOn.current) return;
     const id = setInterval(() => {
       const c = cam.current,
         p = play.current;
-      if (!c.video || c.taken >= c.targets.length || !p.songAt) return;
+      if (!c.video || !c.video.videoWidth || !p.songAt) return;
+      const F = film.current;
+      if (F.at != null && clipNow(p.songAt(), F.at, singingNow())) {
+        F.at = null;
+        const job = F.job;
+        F.stop = filmClip(c.video, (blob) => {
+          if (!blob || F.job !== job) return;
+          setMyFlip(blob);
+          if (battleCtl && battle && battle.peer) battleCtl.sendFlip(blob);
+        });
+      }
+      if (c.taken >= c.targets.length) return;
       if (p.songAt() >= c.targets[c.taken]) {
         c.taken++;
         snap();
@@ -1579,7 +1611,12 @@ export function Karaoke({
     setFinal(null);
     ensureCtx();
     dropMyPhotos();
-    if (battleCtl && battleCtl.sharePhotos && battle && battle.cam === "ok")
+    if (
+      battleCtl &&
+      (battleCtl.sharePhotos || battleCtl.shareClip) &&
+      battle &&
+      battle.cam === "ok"
+    )
       openCamera();
     const go = () => countIn(() => startAt(0, true));
     const wait = atLocal - 2100 - Date.now(); // the 3-2-1 takes 2.1 s
@@ -1591,7 +1628,7 @@ export function Karaoke({
       // called straight from the lobby's tap, so creating the audio context here unlocks sound
       prepare: () => {
         ensureCtx();
-        if (battleCtl.sharePhotos) askCamera();
+        if (battleCtl.sharePhotos || battleCtl.shareClip) askCamera();
         return runCheck();
       },
       setHpMode: (mode) => {
@@ -1647,6 +1684,8 @@ export function Karaoke({
           onKeep={battleCtl.keepBattle}
           myPhotos={myPhotos}
           theirPhotos={battle.theirPhotos || []}
+          myFlip={myFlip}
+          theirFlip={battle.theirFlip}
           hlNow={hlNow}
           onPlayHighlights={playHighlights}
           onStopHighlights={stopHighlights}

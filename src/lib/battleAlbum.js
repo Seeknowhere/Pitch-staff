@@ -28,6 +28,7 @@ const changed = () => window.dispatchEvent(new Event(CHANGED));
 
 // entry: { id, at, myName, rival, song, result (1 won, -1 lost, 0 draw), you, opp (lines won),
 //          myAvg, theirAvg, myPerfect, theirPerfect, myCombo, theirCombo,
+//          myFlip, theirFlip: Blob | null (video clips, see flipbook.js),
 //          myPhotos: [Blob], theirPhotos: [Blob], remix: Blob | null, remixDur, remixSegs: [{ from, to, who }] }
 export async function saveBattle(entry) {
   await req((await store("readwrite")).put(entry));

@@ -2,6 +2,7 @@
 // and the rest are a sticker collage below it (around the screen when there's room).
 import { useEffect, useRef, useState } from "react";
 import { cutOut } from "../../lib/cutout.js";
+import { Flip } from "./Flip.jsx";
 
 const GOLD = "#e2b65c",
   BLUE = "#7fb2ff";
@@ -132,8 +133,8 @@ export function StarStage({ me, them, result, myName, rivalName }) {
   );
 }
 
-export function PhotoCollage({ photos, busy, myName, rivalName }) {
-  if (!photos.length && !busy) return null;
+export function PhotoCollage({ photos, flips = [], busy, myName, rivalName }) {
+  if (!photos.length && !flips.length && !busy) return null;
   // take turns, so both singers are mixed in and each side of a wide screen gets both
   const mine = photos.filter((p) => p.me),
     theirs = photos.filter((p) => !p.me),
@@ -147,13 +148,21 @@ export function PhotoCollage({ photos, busy, myName, rivalName }) {
       <span className="label collage-title">
         📸 Caught singing{busy ? " · cutting out your photos…" : ""}
       </span>
-      <div className={"collage n" + mixed.length}>
+      <div className={"collage" + (flips.length ? " with-flips" : "")}>
         {mixed.map((p, i) => (
           <Figure
             key={p.url}
             p={p}
             name={p.me ? myName : rivalName}
             className={"spot" + i}
+          />
+        ))}
+        {flips.map((f) => (
+          <Flip
+            key={f.me ? "me" : "them"}
+            blob={f.blob}
+            name={f.me ? myName : rivalName}
+            className={"flip " + (f.me ? "flip-l" : "flip-r")}
           />
         ))}
       </div>

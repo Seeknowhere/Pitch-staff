@@ -1,6 +1,7 @@
-// Candid photos for YouTube battles: 3 surprise snaps while you sing, sent only to the other
-// singer. The camera is only on while the song plays.
+// Candid photos and the video clip for YouTube battles: surprise snaps while you sing, sent
+// only to the other singer. The camera is only on while the song plays.
 import { useEffect, useRef, useState } from "react";
+import { clipMoment, clipNow, filmClip } from "../../lib/flipbook.js";
 
 const WANT = {
   video: {
@@ -11,13 +12,18 @@ const WANT = {
   audio: false,
 };
 
-export function useCandid(onPhoto) {
+export function useCandid(onPhoto, onClip) {
   const cam = useRef({ stream: null, video: null, at: [], job: 0 });
   const urls = useRef([]);
   const blobs = useRef([]); // the same photos, for saving to the album
   const [photos, setPhotos] = useState([]);
+  const [clip, setClip] = useState(null); // the clip as one file, see lib/flipbook.js
+  const film = useRef({ at: null, stop: null, job: 0 });
 
   const close = () => {
+    film.current.at = null;
+    if (film.current.stop) film.current.stop();
+    film.current.stop = null;
     const c = cam.current;
     if (c.stream) c.stream.getTracks().forEach((t) => t.stop());
     if (c.video) c.video.srcObject = null;
@@ -28,6 +34,8 @@ export function useCandid(onPhoto) {
     urls.current = [];
     blobs.current = [];
     setPhotos([]);
+    film.current.job++; // a clip that's still being put together is from the last song
+    setClip(null);
   };
   // ask for permission before the song, so the prompt never interrupts it
   const ask = async () => {
@@ -39,12 +47,12 @@ export function useCandid(onPhoto) {
       return "denied";
     }
   };
-  // pick 3 moments spread over a song of `dur` seconds and turn the camera on
-  const open = async (dur) => {
+  // pick the moments in a song of `dur` seconds (3 photos and/or a clip) and turn the camera on
+  const open = async (dur, want) => {
     close();
     const job = cam.current.job;
     const at = [];
-    for (let k = 0; k < 40 && at.length < 3; k++) {
+    for (let k = 0; want.photos && k < 40 && at.length < 3; k++) {
       const t = dur * (0.12 + Math.random() * 0.8);
       if (at.every((x) => Math.abs(x - t) > Math.min(12, dur / 6))) at.push(t);
     }
@@ -59,15 +67,27 @@ export function useCandid(onPhoto) {
       video.playsInline = true;
       video.srcObject = stream;
       cam.current = { stream, video, at: at.sort((a, b) => a - b), job };
+      film.current.at = want.clip ? clipMoment(dur, at) : null;
       await video.play().catch(() => {});
     } catch {
       // no camera: the battle carries on without photos
     }
   };
-  // call often with the song's position; takes a photo when its moment comes
-  const tick = (t) => {
+  // call often with the song's position; takes a photo or films when the moment comes
+  const tick = (t, singing) => {
     const { video: v, at } = cam.current;
-    if (!v || !v.videoWidth || !at.length || t < at[0]) return;
+    if (!v || !v.videoWidth) return;
+    const F = film.current;
+    if (F.at != null && clipNow(t, F.at, singing)) {
+      F.at = null;
+      const job = F.job;
+      F.stop = filmClip(v, (blob) => {
+        if (!blob || F.job !== job) return;
+        setClip(blob);
+        onClip(blob);
+      });
+    }
+    if (!at.length || t < at[0]) return;
     at.shift();
     const w = Math.min(720, v.videoWidth),
       h = Math.round((w * v.videoHeight) / v.videoWidth);
@@ -94,11 +114,12 @@ export function useCandid(onPhoto) {
   };
   useEffect(
     () => () => {
+      film.current.job++;
       close();
       urls.current.forEach((u) => URL.revokeObjectURL(u));
     },
     [],
   );
   const files = () => blobs.current.slice();
-  return { photos, files, ask, open, close, clear, tick };
+  return { photos, clip, files, ask, open, close, clear, tick };
 }

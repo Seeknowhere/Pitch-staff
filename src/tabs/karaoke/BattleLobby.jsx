@@ -119,9 +119,35 @@ export function BattleJoin({ ctl, onBack }) {
       <p className="text-xs muted">
         Your friend sees your name and scores. Candid photos and Battle remix
         also send them photos of you and clips of your voice; you can turn both
-        off on the next screen.
+        off on the next screen. The video clip is off until you turn it on.
       </p>
     </section>
+  );
+}
+
+// the switch for the 3-second video clip (both lobbies); off unless you've turned it on
+export function ClipOption({ ctl }) {
+  const b = ctl.state,
+    peer = b.peer;
+  return (
+    <label className="battle-opt">
+      <input
+        type="checkbox"
+        checked={ctl.shareClip}
+        onChange={(e) => ctl.setShareClip(e.target.checked)}
+      />
+      <span className="flex flex-col">
+        <span className="font-semibold">🎬 3-second video clip</span>
+        <span className="text-xs muted">
+          Tono films one surprise moment of you singing, with no sound, and
+          loops it on the results. Only {peer ? peer.name : "your friend"} sees
+          it, and it's only kept if you both save the battle.
+          {ctl.shareClip &&
+            b.cam === "denied" &&
+            " The camera isn't allowed, so no clip of you this time."}
+        </span>
+      </span>
+    </label>
   );
 }
 
@@ -213,6 +239,7 @@ export function BattleLobby({
           </span>
         </span>
       </label>
+      <ClipOption ctl={ctl} />
       <label className="battle-opt">
         <input
           type="checkbox"

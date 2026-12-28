@@ -20,6 +20,7 @@ import {
 //          sending: { pct } | null (sharing your song), recv: { pct, done, error } | null,
 //          theirClips: { lineIndex: { sr, pcm: Int16Array } } (their voice for the highlights),
 //          theirPhotos: [object URL] (their candid photos), cam: "ok" | "denied" | null,
+//          theirFlip: Blob | null (their video clip, see lib/flipbook.js),
 //          kind: "song" | "youtube" (the host chooses; null for a guest until they see the host),
 //          stall: { me, peer } (YouTube: whose video is showing an ad or loading) } | null
 export function useBattle() {
@@ -29,6 +30,10 @@ export function useBattle() {
   // candid photos of me while I sing, shown on the results (only to the other player, never saved)
   const [sharePhotos, setSharePhotosState] = useState(
     () => loadJSON("tono.battle.photos", true) !== false,
+  );
+  // a 3-second silent video clip of me; off until you turn it on
+  const [shareClip, setShareClipState] = useState(
+    () => loadJSON("tono.battle.clip", false) === true,
   );
   const [shareHL, setShareHLState] = useState(
     () => loadJSON("tono.battle.highlights", true) !== false,
@@ -134,6 +139,7 @@ export function useBattle() {
           lines: {},
           theirClips: {},
           theirPhotos: [],
+          theirFlip: null,
           keep: null,
         },
     );
@@ -307,6 +313,9 @@ export function useBattle() {
       setState(
         (s) => s && { ...s, theirPhotos: [...(s.theirPhotos || []), url] },
       );
+    } else if (b.kind === "flip") {
+      const theirFlip = new Blob([all]);
+      setState((s) => s && { ...s, theirFlip });
     } else if (b.kind === "clip") {
       const pcm = new Int16Array(all.buffer, 0, len >> 1);
       setState(
@@ -342,6 +351,7 @@ export function useBattle() {
           lines: {},
           theirClips: {},
           theirPhotos: [],
+          theirFlip: null,
           keep: null,
           round: (b.round || 0) + 1,
         },
@@ -604,6 +614,13 @@ export function useBattle() {
       announce();
     },
     sendClip,
+    shareClip,
+    setShareClip: (on) => {
+      saveJSON("tono.battle.clip", on);
+      setShareClipState(on);
+    },
+    sendFlip: async (blob) =>
+      sendBlob("flip", {}, new Uint8Array(await blob.arrayBuffer())),
     sharePhotos,
     setSharePhotos: (on) => {
       saveJSON("tono.battle.photos", on);
