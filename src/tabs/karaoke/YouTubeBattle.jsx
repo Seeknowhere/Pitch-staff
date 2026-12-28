@@ -4,7 +4,7 @@
 // part used in the remix is sent to the other singer.
 // Stays on screen from the lobby to the results, so the video keeps its permission to play.
 import { useEffect, useRef, useState } from "react";
-import { BackLink, PlayerRow } from "./BattleLobby.jsx";
+import { BackLink, ClipOption, PlayerRow } from "./BattleLobby.jsx";
 import { BattleResults } from "./BattleResults.jsx";
 import { pickRemix } from "./battleHighlights.js";
 import {
@@ -201,11 +201,14 @@ export function YouTubeBattle({ ctl, active }) {
   const [warm, setWarm] = useState(null);
   const warmVid = useRef(null);
   const [noScore, setNoScore] = useState(false);
-  const candid = useCandid((blob) => live.current.ctl.sendPhoto(blob));
+  const candid = useCandid(
+    (blob) => live.current.ctl.sendPhoto(blob),
+    (blob) => live.current.ctl.sendFlip(blob),
+  );
   const getReady = async () => {
     setWarm("check");
     const ok = await openMic();
-    if (ctl.sharePhotos) ctl.setCam(await candid.ask());
+    if (ctl.sharePhotos || ctl.shareClip) ctl.setCam(await candid.ask());
     setNoScore(!ok);
     if (!ok) return setWarm("nomic");
     if (await headphonesLeak()) return setWarm("heard");
@@ -340,8 +343,14 @@ export function YouTubeBattle({ ctl, active }) {
       const { tape } = mic.current;
       if (tape && c.shareHL) tape.start();
       else if (tape) tape.clear();
-      if (c.sharePhotos && c.state && c.state.cam === "ok" && yt.current)
-        candid.open(yt.current.getDuration() || 180);
+      const want = { photos: c.sharePhotos, clip: c.shareClip };
+      if (
+        (want.photos || want.clip) &&
+        c.state &&
+        c.state.cam === "ok" &&
+        yt.current
+      )
+        candid.open(yt.current.getDuration() || 180, want);
       playAt(atLocal, 0);
     },
     pause: () => {
@@ -424,7 +433,7 @@ export function YouTubeBattle({ ctl, active }) {
       );
       const h = listen();
       g.frames.push({ t: g.last, m: h.m });
-      L.candid.tick(g.last);
+      L.candid.tick(g.last, h.m === h.m);
       while (g.last >= (g.scored + 1) * ROUND) L.judge(g.scored++, ROUND);
       if (clock - shownAt > 120) {
         shownAt = clock;
@@ -703,6 +712,8 @@ export function YouTubeBattle({ ctl, active }) {
           theirCombo: null,
           myPhotos: candid.files(),
           theirPhotos: ctl.theirPhotoBlobs(),
+          myFlip: candid.clip,
+          theirFlip: b.theirFlip || null,
           remix: blob || null,
           remixDur: blob ? r.dur : 0,
           remixSegs: blob
@@ -785,6 +796,7 @@ export function YouTubeBattle({ ctl, active }) {
               </span>
             </span>
           </label>
+          <ClipOption ctl={ctl} />
           <label className="battle-opt">
             <input
               type="checkbox"
@@ -1113,6 +1125,8 @@ export function YouTubeBattle({ ctl, active }) {
           theirs={c.theirs}
           myPhotos={candid.photos}
           theirPhotos={b.theirPhotos || []}
+          myFlip={candid.clip}
+          theirFlip={b.theirFlip}
           again={b.again}
           rivalHere={!!peer}
           onRematch={ctl.rematch}

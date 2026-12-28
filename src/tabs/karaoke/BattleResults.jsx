@@ -26,6 +26,8 @@ export function BattleResults({
   onKeep,
   myPhotos = [],
   theirPhotos = [],
+  myFlip, // the 3-second clips, or null
+  theirFlip,
   hlNow,
   onPlayHighlights,
   onStopHighlights,
@@ -219,9 +221,9 @@ export function BattleResults({
                     : "Save to album"}
             </button>
             <span className="text-xs muted">
-              Saved only if you both tap it: the photos, the remix and the
-              score, on each of your phones. You'll both be able to keep and
-              download the remix.
+              Saved only if you both tap it: the photos, any video clips, the
+              remix and the score, on each of your phones. You'll both be able
+              to keep and download the remix.
               {voicesOnly &&
                 " The saved remix is just your voices, without the video's music."}
             </span>
@@ -263,6 +265,10 @@ export function BattleResults({
       </div>
       <PhotoCollage
         photos={photos.filter((p) => p !== starMe && p !== starThem)}
+        flips={[
+          { blob: myFlip, me: true },
+          { blob: theirFlip, me: false },
+        ].filter((f) => f.blob)}
         busy={photos.some((p) => !p.done)}
         myName={myName}
         rivalName={rivalName}

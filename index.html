@@ -354,6 +354,15 @@ select.btn { appearance: auto; }
 .collage .fig.framed { width: 42%; margin: 0 1% 2%; }
 .collage .spot0 { transform: rotate(-6deg); } .collage .spot1 { transform: rotate(5deg); z-index: 1; }
 .collage .spot2 { transform: rotate(4deg); } .collage .spot3 { transform: rotate(-5deg); z-index: 1; }
+/* the 3-second clips */
+.fig.framed canvas { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; object-position: 50% 20%; background: #1b1730; }
+.fig.framed.flip { cursor: zoom-in; }
+.flip-tag { display: block; margin-top: 5px; font-size: 11px; font-weight: 600; line-height: 1.2; color: #3a3450; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.fig.framed:has(.flip-tag) { padding-bottom: 7px; min-width: 0; }
+.collage .flip-l { transform: rotate(-3deg); } .collage .flip-r { transform: rotate(4deg); }
+.album-flips { display: flex; justify-content: center; gap: 14px; }
+.album-flips .fig { width: 44%; } .album-flips .fig:nth-of-type(odd) { transform: rotate(-3deg); } .album-flips .fig:nth-of-type(even) { transform: rotate(3deg); }
+.candid-big canvas { max-width: 100%; max-height: 100%; height: 86vh; width: auto; object-fit: contain; border-radius: 12px; }
 /* room at the sides: the collage goes around the screen */
 @media (min-width: 1080px) {
   .collage-title { display: none; }
@@ -363,6 +372,10 @@ select.btn { appearance: auto; }
   .collage .fig.cut img { height: auto; max-height: 38vh; }
   .collage .spot0 { left: 1vw; top: 112px; } .collage .spot1 { right: 1vw; top: 112px; }
   .collage .spot2 { left: 1vw; bottom: 3vh; } .collage .spot3 { right: 1vw; bottom: 3vh; }
+  /* with clips there are three on each side */
+  .collage.with-flips .fig.cut img { max-height: 28vh; }
+  .collage.with-flips .fig.framed { width: min(calc((100vw - 720px) / 2), 22vh); }
+  .collage.with-flips .flip-l { left: 4vw; top: 41vh; } .collage.with-flips .flip-r { right: 4vw; top: 41vh; }
 }
 .battle-stats { display: flex; flex-direction: column; border-radius: 16px; border: 1px solid var(--line); overflow: hidden; }
 .battle-stats-row { display: grid; grid-template-columns: 1.4fr 1fr 1fr; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); text-align: center; font-family: var(--font-display); font-weight: 700; font-size: 17px; }
