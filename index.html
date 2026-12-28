@@ -330,6 +330,40 @@ select.btn { appearance: auto; }
 .battle-win.you { background: linear-gradient(180deg, rgba(226,182,92,.22), rgba(226,182,92,.04)); border-color: rgba(226,182,92,.5); }
 .battle-win.opp { background: linear-gradient(180deg, rgba(127,178,255,.20), rgba(127,178,255,.04)); border-color: rgba(127,178,255,.45); }
 .battle-win-emoji { font-size: 54px; line-height: 1; }
+/* the singers, cut out of their candid photos */
+.battle-win.starred { padding-bottom: 0; overflow: hidden; position: relative; }
+.battle-win.starred .battle-win-emoji { font-size: 40px; }
+.fig { display: block; padding: 0; border: none; background: none; cursor: pointer; }
+.fig:disabled { cursor: default; opacity: 1; }
+.fig img { display: block; }
+.fig.cut img { width: 100%; height: 100%; object-fit: contain; object-position: bottom; filter: drop-shadow(0 6px 14px rgba(0,0,0,.45)); }
+.fig.framed { background: #f4efe4; border-radius: 4px; padding: 6px 6px 18px; box-shadow: 0 8px 20px rgba(0,0,0,.5); }
+.fig.framed img { width: 100%; aspect-ratio: 1; object-fit: cover; object-position: 50% 20%; }
+.stars { position: relative; align-self: stretch; height: clamp(210px, 62vw, 300px); margin: 6px -16px 0; }
+.stars::before { content: ""; position: absolute; left: 4%; right: 4%; bottom: -30%; height: 120%; background: radial-gradient(closest-side, rgba(139,92,246,.6), rgba(139,92,246,0)); }
+.star { position: absolute; bottom: 0; width: 60%; height: 100%; display: flex; align-items: flex-end; justify-content: center; pointer-events: none; }
+.star.left { left: -1%; } .star.right { right: -1%; }
+.star.solo { left: 14%; right: 14%; width: auto; }
+.star.won { z-index: 2; } .star.lost { height: 76%; width: 52%; } .star.even { height: 90%; width: 54%; }
+.star .fig { pointer-events: auto; }
+.star .fig.cut { width: 100%; height: 100%; }
+.star .fig.framed { width: min(66%, 190px); margin-bottom: 18px; }
+.star.left .fig.framed { transform: rotate(-6deg); } .star.right .fig.framed { transform: rotate(5deg); }
+.collage { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; padding: 8px 0 4px; }
+.collage .fig { width: 54%; margin: -4% -3%; position: relative; }
+.collage .fig.framed { width: 42%; margin: 0 1% 2%; }
+.collage .spot0 { transform: rotate(-6deg); } .collage .spot1 { transform: rotate(5deg); z-index: 1; }
+.collage .spot2 { transform: rotate(4deg); } .collage .spot3 { transform: rotate(-5deg); z-index: 1; }
+/* room at the sides: the collage goes around the screen */
+@media (min-width: 1080px) {
+  .collage-title { display: none; }
+  .collage { position: fixed; inset: 0; z-index: 0; display: block; padding: 0; pointer-events: none; }
+  .collage .fig, .collage .fig.framed { position: absolute; margin: 0; pointer-events: auto; width: min(calc((100vw - 620px) / 2), 380px); }
+  .collage .fig.framed { width: min(calc((100vw - 720px) / 2), 30vh); }
+  .collage .fig.cut img { height: auto; max-height: 38vh; }
+  .collage .spot0 { left: 1vw; top: 112px; } .collage .spot1 { right: 1vw; top: 112px; }
+  .collage .spot2 { left: 1vw; bottom: 3vh; } .collage .spot3 { right: 1vw; bottom: 3vh; }
+}
 .battle-stats { display: flex; flex-direction: column; border-radius: 16px; border: 1px solid var(--line); overflow: hidden; }
 .battle-stats-row { display: grid; grid-template-columns: 1.4fr 1fr 1fr; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); text-align: center; font-family: var(--font-display); font-weight: 700; font-size: 17px; }
 .battle-stats-row:first-child { border-top: none; }
