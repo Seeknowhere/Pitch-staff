@@ -23,6 +23,7 @@ import { loadJSON, saveJSON } from "../../lib/storage.js";
 import { KaraokeLine } from "./KaraokeLine.jsx";
 import { BattleResults } from "./BattleResults.jsx";
 import { pickRemix } from "./battleHighlights.js";
+import { renderSolo } from "./voiceRemix.js";
 import { saveBattle } from "../../lib/battleAlbum.js";
 
 const KARA_BEST_KEY = "pitchstaff.karabest.v1";
@@ -1649,6 +1650,16 @@ export function Karaoke({
           hlNow={hlNow}
           onPlayHighlights={playHighlights}
           onStopHighlights={stopHighlights}
+          songTitle={songName || ""}
+          myVoice={
+            takeBuf
+              ? async () =>
+                  renderSolo(
+                    { sr: takeBuf.sampleRate, data: takeBuf.getChannelData(0) },
+                    { vol: mixVol.v, verb: mixVol.verb },
+                  )
+              : null
+          }
           theirCombo={battle.peerFinal ? battle.peerFinal.bestCombo : null}
           again={battle.again}
           rivalHere={!!battle.peer}

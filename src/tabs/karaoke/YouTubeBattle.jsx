@@ -7,7 +7,12 @@ import { useEffect, useRef, useState } from "react";
 import { BackLink, PlayerRow } from "./BattleLobby.jsx";
 import { BattleResults } from "./BattleResults.jsx";
 import { pickRemix } from "./battleHighlights.js";
-import { playVoices, renderVoices, unpackClip } from "./voiceRemix.js";
+import {
+  playVoices,
+  renderSolo,
+  renderVoices,
+  unpackClip,
+} from "./voiceRemix.js";
 import { VideoPicker } from "./YouTubeKaraoke.jsx";
 import { useCandid } from "./useCandid.js";
 import { detectPitch } from "../../lib/pitch.js";
@@ -792,7 +797,8 @@ export function YouTubeBattle({ ctl, active }) {
                 Your voice is recorded so the results can replay part of the
                 video with each round sung by whoever won it. Only{" "}
                 {peer ? peer.name : "your friend"} hears it, and it's only kept
-                if you both save the battle.
+                if you both save the battle. You can also download just your own
+                voice.
               </span>
             </span>
           </label>
@@ -1080,6 +1086,15 @@ export function YouTubeBattle({ ctl, active }) {
         <BattleResults
           unit="round"
           voicesOnly
+          songTitle={shown ? shown.title : ""}
+          myVoice={
+            ctl.shareHL && mic.current.tape
+              ? async () => {
+                  const v = myVoice({ t0: 0, t1: Math.max(1, endAt) });
+                  return v && renderSolo(v, mixOpts());
+                }
+              : null
+          }
           highlights={
             remix && (ctl.shareHL || theirClip || remixWaiting)
               ? { items: [remix], waiting: remixWaiting }
