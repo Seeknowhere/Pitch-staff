@@ -193,9 +193,9 @@ function RemixPlayer({ b }) {
             Battle remix
           </span>
           <span className="text-xs muted">
-            {Math.round(dur) < 60
-              ? "0:" + String(Math.round(dur)).padStart(2, "0")
-              : "1:00"}{" "}
+            {Math.floor(Math.round(dur) / 60) +
+              ":" +
+              String(Math.round(dur) % 60).padStart(2, "0")}{" "}
             {b.kind === "youtube"
               ? "· just your voices, each round sung by whoever won it"
               : "· each line sung by whoever won it"}

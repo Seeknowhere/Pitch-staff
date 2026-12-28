@@ -31,7 +31,7 @@ const PLAYING = 1,
 const START_GRACE = 2500; // ms a video may take to get going before it counts as stuck
 const STUCK = 1200; // ms without moving, once it's playing
 const LAST_ROUND = 5; // a leftover shorter than this (seconds) isn't a round
-const VOICE_WAIT = 15000; // how long to wait for the friend's voice for the remix
+const VOICE_WAIT = 40000; // how long to wait for the friend's voice for the remix
 const RESULT_WAIT = 6000; // how long to wait for the friend's last round
 
 const mean = (o) => {
@@ -503,7 +503,7 @@ export function YouTubeBattle({ ctl, active }) {
   const onStage = b.started && !done;
   const stall = b.stall || {};
 
-  // ---- battle remix: up to a minute of the song, each round sung by whoever won it ----
+  // ---- battle remix: up to two minutes of the song, each round sung by whoever won it ----
   const bothDone = !!(b.started && done && b.peerFinal);
   const endAt = G.current.last;
   const rounds = [];

@@ -942,7 +942,7 @@ export function Karaoke({
       if (v) L.battleCtl.sendClip("remix", v.sr, v.data);
     }, 1500);
     // don't wait forever for the other phone's voice
-    const t2 = setTimeout(() => setHlWaitOver(true), 15000);
+    const t2 = setTimeout(() => setHlWaitOver(true), 40000);
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
