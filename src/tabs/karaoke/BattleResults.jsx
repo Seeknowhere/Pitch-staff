@@ -1,6 +1,8 @@
 // End of a battle: who won, head-to-head stats, and what next.
-// Pure fun on purpose: no analysis, just the match, the photos and the remix.
-import React, { useState } from "react";
+// Pure fun on purpose: no analysis, just the match, the photos, the remix
+// and your own voice to keep.
+import React, { useEffect, useRef, useState } from "react";
+import { saveBlob } from "../../lib/audio.js";
 
 const avg = (o) => {
   const v = Object.values(o);
@@ -31,6 +33,8 @@ export function BattleResults({
   onLeave,
   unit = "line", // what a battle is counted in: "line" or "round" (YouTube)
   note, // a line under the stats
+  myVoice, // () => Promise of your whole recording as a file, or null if there isn't one
+  songTitle = "",
   voicesOnly, // the saved remix has no music (YouTube)
 }) {
   // lines both of you sang, in song order
@@ -167,6 +171,15 @@ export function BattleResults({
         </div>
       )}
 
+      {myVoice && (
+        <MyVoice
+          make={myVoice}
+          song={songTitle}
+          remixOn={!!hlNow}
+          onPlay={onStopHighlights}
+        />
+      )}
+
       <div className="battle-keep">
         {albumState === "saved" ? (
           <span
@@ -281,6 +294,90 @@ function CandidPhotos({ myName, rivalName, mine, theirs }) {
           aria-label="Close photo"
         >
           <img src={big} alt="" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+// your own recording of the whole battle, without the music or the other singer. It never
+// leaves this phone, so it doesn't need the friend's OK; it's gone when you leave the results.
+function MyVoice({ make, song, remixOn, onPlay }) {
+  const [state, setState] = useState(null); // null | "busy" | "none" | { url, blob }
+  const [msg, setMsg] = useState("");
+  const audio = useRef(null);
+  const url = useRef(null);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      if (url.current) URL.revokeObjectURL(url.current);
+    };
+  }, []);
+  // one thing at a time: the remix starting stops this
+  useEffect(() => {
+    if (remixOn && audio.current) audio.current.pause();
+  }, [remixOn]);
+  const open = async () => {
+    setState("busy");
+    const blob = await make().catch(() => null);
+    if (!alive.current) return;
+    if (!blob) return setState("none");
+    url.current = URL.createObjectURL(blob);
+    setState({ url: url.current, blob });
+  };
+  const save = async () => {
+    const base = song
+      .replace(/\.[^.]+$/, "")
+      .replace(/[^\w\- ]+/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 40);
+    try {
+      await saveBlob(
+        state.blob,
+        (base ? base + " - " : "") + "my battle voice.wav",
+      );
+      setMsg("Downloaded. It's just your voice, without the music.");
+    } catch (e) {
+      setMsg(
+        e && e.code === "declined"
+          ? "Download cancelled."
+          : "Downloading isn't available here.",
+      );
+    }
+  };
+  return (
+    <div className="battle-hl" aria-live="polite">
+      {state && state.url ? (
+        <>
+          <span className="label">🎤 Just your voice</span>
+          <audio
+            ref={audio}
+            controls
+            src={state.url}
+            onPlay={onPlay}
+            style={{ width: "100%" }}
+          />
+          <button className="btn" onClick={save}>
+            ⬇ Download my voice
+          </button>
+          <span className="text-xs muted">
+            {msg ||
+              "Only on this phone. Download it before you leave or rematch if you want to keep it."}
+          </span>
+        </>
+      ) : state === "none" ? (
+        <span className="text-sm muted">There's no recording of you here.</span>
+      ) : (
+        <button
+          className="btn"
+          style={{ justifyContent: "center", minHeight: 48 }}
+          disabled={state === "busy"}
+          onClick={open}
+        >
+          {state === "busy" ? "Getting it ready…" : "🎤 Hear just my voice"}
         </button>
       )}
     </div>

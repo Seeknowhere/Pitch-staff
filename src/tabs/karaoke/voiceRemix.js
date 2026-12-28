@@ -1,3 +1,4 @@
+// Voices from a battle as sound or files.
 // The battle remix for YouTube battles: both singers' voices, each turned up for the rounds
 // they won. No music: Tono never has the video's sound, so the video plays along instead.
 import { encodeWav, makeImpulse, peakOf } from "../../lib/audio.js";
@@ -77,7 +78,16 @@ export function playVoices(ctx, r, { at, skip = 0, vol = 1, verb = true }) {
   };
 }
 
-// the same thing as a finished file, for the battle album
+// one singer's whole recording ({ sr, data }) as a finished file, with no music
+export function renderSolo(clip, opts) {
+  const dur = clip.data.length / clip.sr;
+  return renderVoices(
+    { mine: clip, theirs: null, segs: [{ from: 0, to: dur, who: 1 }], dur },
+    opts,
+  );
+}
+
+// the remix as a finished file, for the battle album
 export async function renderVoices(r, opts) {
   const sr = 22050;
   const off = new OfflineAudioContext(1, Math.ceil(r.dur * sr), sr);

@@ -1041,7 +1041,12 @@ export function App() {
 
   const songReady = !!(vocal && vocal.data);
   const songNeeded = tab !== "live" && tab !== "lessons";
-  const showPick = songNeeded && (!songReady || pickStay);
+  // the picker stays open after an upload (to add music or lyrics), but never over a battle
+  const battling =
+    tab === "karaoke" &&
+    karaMode === "battle" &&
+    !!(battleCtl.state && battleCtl.state.started);
+  const showPick = songNeeded && (!songReady || (pickStay && !battling));
   const lyricsReady = !!(
     vocalLyrics &&
     vocalLyrics.lines &&
