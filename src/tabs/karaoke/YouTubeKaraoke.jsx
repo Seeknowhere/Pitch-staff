@@ -24,8 +24,8 @@ const loadRecent = () => {
   }
 };
 
-export function YouTubeKaraoke({ onBack }) {
-  const [video, setVideo] = useState(null); // { id, title, channel, thumb }
+// remembers the last few videos picked, for the Finder's "Recently sung" list
+function useRecent() {
   const [recent, setRecent] = useState(loadRecent);
   const pick = (v) => {
     const next = [v, ...recent.filter((x) => x.id !== v.id)].slice(0, 8);
@@ -33,6 +33,30 @@ export function YouTubeKaraoke({ onBack }) {
     try {
       localStorage.setItem(RECENT, JSON.stringify(next));
     } catch (e) {}
+  };
+  return [recent, pick];
+}
+
+// just the search and link boxes, for picking a battle video
+export function VideoPicker({ onPick }) {
+  const [recent, remember] = useRecent();
+  return (
+    <Finder
+      bare
+      recent={recent}
+      onPick={(v) => {
+        remember(v);
+        onPick(v);
+      }}
+    />
+  );
+}
+
+export function YouTubeKaraoke({ onBack }) {
+  const [video, setVideo] = useState(null); // { id, title, channel, thumb }
+  const [recent, remember] = useRecent();
+  const pick = (v) => {
+    remember(v);
     setVideo(v);
   };
   return video ? (
@@ -42,7 +66,7 @@ export function YouTubeKaraoke({ onBack }) {
   );
 }
 
-function Finder({ onBack, onPick, recent }) {
+function Finder({ onBack, onPick, recent, bare }) {
   const [q, setQ] = useState("");
   const [link, setLink] = useState("");
   const [items, setItems] = useState(null);
@@ -82,33 +106,37 @@ function Finder({ onBack, onPick, recent }) {
       className="flex flex-col gap-4"
       style={{ maxWidth: 640, width: "100%", margin: "0 auto" }}
     >
-      <button
-        className="btn btn-ghost"
-        style={{ alignSelf: "flex-start", padding: "6px 10px" }}
-        onClick={onBack}
-      >
-        <span className="flex items-center gap-1">
-          <Icon name="back" size={18} />
-          Modes
-        </span>
-      </button>
-      <div className="flex flex-col gap-1">
-        <h2
-          className="display font-bold"
-          style={{
-            fontSize: 30,
-            lineHeight: 1.05,
-            margin: 0,
-            letterSpacing: "-0.02em",
-          }}
-        >
-          YouTube karaoke
-        </h2>
-        <p className="text-sm muted" style={{ margin: 0 }}>
-          Sing along to any karaoke video on YouTube. No score here: just you
-          and the song.
-        </p>
-      </div>
+      {!bare && (
+        <>
+          <button
+            className="btn btn-ghost"
+            style={{ alignSelf: "flex-start", padding: "6px 10px" }}
+            onClick={onBack}
+          >
+            <span className="flex items-center gap-1">
+              <Icon name="back" size={18} />
+              Modes
+            </span>
+          </button>
+          <div className="flex flex-col gap-1">
+            <h2
+              className="display font-bold"
+              style={{
+                fontSize: 30,
+                lineHeight: 1.05,
+                margin: 0,
+                letterSpacing: "-0.02em",
+              }}
+            >
+              YouTube karaoke
+            </h2>
+            <p className="text-sm muted" style={{ margin: 0 }}>
+              Sing along to any karaoke video on YouTube. No score here: just
+              you and the song.
+            </p>
+          </div>
+        </>
+      )}
       {canSearch() ? (
         <form className="flex gap-2" onSubmit={search} role="search">
           <input
@@ -140,7 +168,7 @@ function Finder({ onBack, onPick, recent }) {
           onChange={(e) => setLink(e.target.value)}
         />
         <button className="btn" disabled={!link.trim()}>
-          Sing it
+          {bare ? "Use it" : "Sing it"}
         </button>
       </form>
       {err && (

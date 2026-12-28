@@ -1,6 +1,7 @@
 // Live karaoke battles between two phones, over Supabase Realtime.
 // No database tables: each battle is a broadcast channel named after its room code.
-// Only names, song length and line scores travel between phones, never audio.
+// Names, song length and scores travel between phones, plus voice clips and photos when those
+// options are on, and the song file if a friend asks for it. Nothing is stored on the server.
 import { createClient } from "@supabase/supabase-js";
 
 const SUPABASE_URL = "https://hfppyeopomuggsdqtuuz.supabase.co";
@@ -12,7 +13,7 @@ const sb = () => client || (client = createClient(SUPABASE_URL, SUPABASE_KEY));
 
 export const makeCode = () => String(1000 + Math.floor(Math.random() * 9000));
 
-// Join room `code` as `me` ({ name, host, song, dur }).
+// Join room `code` as `me` ({ name, host, song, dur, kind, yt, ... }).
 // handlers: onPeer(peer | null), onMessage(msg), onStatus("connecting" | "connected" | "error")
 // Returns { send(msg), update(me), leave() }; update() re-announces you, e.g. after loading a song.
 export function joinRoom(code, me, { onPeer, onMessage, onStatus }) {

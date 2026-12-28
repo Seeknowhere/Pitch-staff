@@ -75,13 +75,26 @@ export function BattleJoin({ ctl, onBack }) {
           onChange={(e) => ctl.setMyName(e.target.value)}
         />
       </label>
-      <button
-        className="btn btn-primary"
-        style={{ justifyContent: "center", minHeight: 48 }}
-        onClick={ctl.create}
-      >
-        Create battle
-      </button>
+      <div className="flex flex-col gap-2">
+        <span className="label">Create a battle with</span>
+        <button className="mode-card battle" onClick={() => ctl.create("song")}>
+          <span className="display font-bold text-lg">🎵 Our own song</span>
+          <span className="text-sm muted">
+            Scored line by line on the song's real notes. You need the song
+            file.
+          </span>
+        </button>
+        <button
+          className="mode-card battle"
+          onClick={() => ctl.create("youtube")}
+        >
+          <span className="display font-bold text-lg">▶️ YouTube video</span>
+          <span className="text-sm muted">
+            Pick any karaoke video, no files needed. Scored on voice control: in
+            tune and steady.
+          </span>
+        </button>
+      </div>
       <span className="text-xs muted" style={{ textAlign: "center" }}>
         or join a friend's battle with their code
       </span>
@@ -104,7 +117,9 @@ export function BattleJoin({ ctl, onBack }) {
         </button>
       </div>
       <p className="text-xs muted">
-        Only your names and line scores are shared, never your voice.
+        Your friend sees your name and scores. Candid photos and Battle remix
+        also send them photos of you and clips of your voice; you can turn both
+        off on the next screen.
       </p>
     </section>
   );
@@ -413,7 +428,7 @@ function ReadyStep({ ctl, ready }) {
   );
 }
 
-function PlayerRow({ name, song, host, you, ready }) {
+export function PlayerRow({ name, song, host, you, ready, note }) {
   return (
     <div className={"lobby-player" + (you ? " you" : "")}>
       <span className="font-semibold">
@@ -422,9 +437,11 @@ function PlayerRow({ name, song, host, you, ready }) {
         {host ? " · host" : ""}
       </span>
       <span className="text-xs muted" style={{ overflowWrap: "anywhere" }}>
-        {song && song.song
-          ? "✓ " + song.song + (song.dur ? " · " + fmt(song.dur) : "")
-          : "No song yet"}
+        {note != null
+          ? note
+          : song && song.song
+            ? "✓ " + song.song + (song.dur ? " · " + fmt(song.dur) : "")
+            : "No song yet"}
       </span>
       {ready && (
         <span
@@ -438,7 +455,7 @@ function PlayerRow({ name, song, host, you, ready }) {
   );
 }
 
-function BackLink({ onClick, label }) {
+export function BackLink({ onClick, label }) {
   return (
     <button
       className="btn btn-ghost"

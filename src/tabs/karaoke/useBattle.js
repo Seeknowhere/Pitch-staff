@@ -19,7 +19,9 @@ import {
 //          peerFinal: { bestCombo } | null, again: { me, peer } | null,
 //          sending: { pct } | null (sharing your song), recv: { pct, done, error } | null,
 //          theirClips: { lineIndex: { sr, pcm: Int16Array } } (their voice for the highlights),
-//          theirPhotos: [object URL] (their candid photos), cam: "ok" | "denied" | null } | null
+//          theirPhotos: [object URL] (their candid photos), cam: "ok" | "denied" | null,
+//          kind: "song" | "youtube" (the host chooses; null for a guest until they see the host),
+//          stall: { me, peer } (YouTube: whose video is showing an ad or loading) } | null
 export function useBattle() {
   const [state, setState] = useState(null);
   const [myName, setMyName] = useState(() => loadJSON("tono.battle.name", ""));
@@ -40,6 +42,10 @@ export function useBattle() {
     ready: false,
     hl: true,
     ph: true,
+    kind: "song",
+    yt: null, // host, YouTube battle: the video you picked, { id, title }
+    vid: null, // the video this phone has ready
+    bad: null, // a video that won't play on this phone
   });
   // Karaoke registers its player here: prepare() (headphone check + unlock sound, from a tap),
   // setHpMode(mode) and start(atMs), so either phone can start the song at a shared moment
@@ -52,6 +58,7 @@ export function useBattle() {
   // who's tapped "Save to album" for this round (it's only saved when both have)
   const keep = useRef({ me: false, peer: false });
   const theirPhotoBlobs = useRef([]);
+  const stalls = useRef({ me: false, peer: false });
   // song sharing: App tells us what this phone can share, and takes a song that arrives
   const shareSource = useRef(null); // () => { title, vocal: File, music: File | null, notes, lyrics, sync } | null
   const onReceived = useRef(null);
@@ -74,12 +81,17 @@ export function useBattle() {
     stopTimer.current = null;
   };
   // both phones pause at the same spot; resuming is a synced 3-2-1 from there
+  const setStall = (next) => {
+    stalls.current = { ...stalls.current, ...next };
+    setState((b) => b && { ...b, stall: { ...stalls.current } });
+  };
   const doPause = (pos, by) => {
     if (player.current) player.current.pause(pos);
     setState((b) => b && { ...b, paused: { by, pos } });
   };
   const doResume = (atLocal, pos) => {
     clearStopTimer();
+    setStall({ me: false, peer: false });
     setState((b) => b && { ...b, paused: null, stopReq: null });
     if (player.current) player.current.resume(atLocal, pos);
   };
@@ -107,8 +119,9 @@ export function useBattle() {
   };
   // back to the lobby on both phones to pick another song (everyone gets ready again)
   const doLobby = () => {
-    me.current = { ...me.current, ready: false };
+    me.current = { ...me.current, ready: false, vid: null };
     announce();
+    setStall({ me: false, peer: false });
     setState(
       (b) =>
         b && {
@@ -314,6 +327,7 @@ export function useBattle() {
     again.current = { me: false, peer: false };
     keep.current = { me: false, peer: false };
     theirPhotoBlobs.current = [];
+    setStall({ me: false, peer: false });
     blobs.current = {};
     dropPhotos();
     setState(
@@ -337,7 +351,7 @@ export function useBattle() {
 
   const announce = () => net.current && net.current.update(me.current);
 
-  const open = (code, host) => {
+  const open = (code, host, kind) => {
     if (net.current) net.current.leave();
     const name = myName.trim() || "Singer";
     saveJSON("tono.battle.name", name);
@@ -348,7 +362,12 @@ export function useBattle() {
       ready: false,
       hl: shareHL,
       ph: sharePhotos,
+      kind: kind || "song",
+      yt: null,
+      vid: null,
+      bad: null,
     };
+    stalls.current = { me: false, peer: false };
     offset.current = 0;
     bestRtt.current = Infinity;
     setState({
@@ -361,12 +380,20 @@ export function useBattle() {
       round: 0,
       lines: {},
       synced: host,
+      kind: kind || null,
     });
     net.current = joinRoom(code, me.current, {
       onStatus: (status) => setState((b) => b && { ...b, status }),
       onPeer: (peer) =>
         setState(
-          (b) => b && { ...b, peer, lastName: peer ? peer.name : b.lastName },
+          (b) =>
+            b && {
+              ...b,
+              peer,
+              lastName: peer ? peer.name : b.lastName,
+              // the host's phone decides what kind of battle this is
+              kind: !host && peer && peer.host ? peer.kind || "song" : b.kind,
+            },
         ),
       onMessage: (m) => {
         if (m.type === "ping") {
@@ -399,6 +426,15 @@ export function useBattle() {
               },
           );
           stopTimer.current = setTimeout(() => answerStop(true), STOP_WAIT);
+        } else if (m.type === "stall") {
+          // their video is showing an ad or loading: wait here. If ours is doing the same,
+          // leave it alone so the ad can finish.
+          setStall({ peer: true });
+          if (!stalls.current.me && player.current) player.current.pause(m.pos);
+        } else if (m.type === "stallEnd") {
+          setStall({ peer: false });
+          // both recovered at the same moment: the host restarts the song
+          if (!stalls.current.me && host) resumeAll(m.pos);
         } else if (m.type === "stopOk") doFinish();
         else if (m.type === "stopNo") {
           clearStopTimer();
@@ -444,7 +480,7 @@ export function useBattle() {
     state,
     myName,
     setMyName,
-    create: () => open(makeCode(), true),
+    create: (kind = "song") => open(makeCode(), true, kind),
     join: (code) => open(code, false),
     leave: () => {
       clearStopTimer();
@@ -458,10 +494,42 @@ export function useBattle() {
     },
     // tell the other phone which song you have loaded (title + length in seconds)
     setSong: (song, dur) => {
+      if (state && state.kind === "youtube") return;
       if (me.current.song === song && me.current.dur === dur) return;
       // a different song means getting ready again
       me.current = { ...me.current, song, dur, ready: false };
       announce();
+    },
+    // YouTube battle, host: pick (or clear) the video
+    setVideo: (yt) => {
+      me.current = { ...me.current, yt, ready: false, vid: null };
+      announce();
+      setState((b) => b && { ...b });
+    },
+    myVideo: () => me.current.yt,
+    // YouTube battle: this phone has played a bit of video `vid`, so it can start by itself later
+    setVideoReady: (vid) => {
+      me.current = { ...me.current, vid, ready: !!vid, bad: null };
+      announce();
+      setState((b) => b && { ...b });
+    },
+    setVideoBad: (bad) => {
+      me.current = { ...me.current, bad, vid: null, ready: false };
+      announce();
+      setState((b) => b && { ...b });
+    },
+    readyVideo: () => me.current.vid,
+    // YouTube battle: this phone's video stopped for an ad or to load; the friend waits
+    stall: (pos) => {
+      setStall({ me: true });
+      send({ type: "stall", pos });
+    },
+    // it's playing again: restart both together, unless the friend's video is still stuck
+    stallEnd: (pos) => {
+      setStall({ me: false });
+      if (player.current) player.current.pause(pos);
+      if (stalls.current.peer) send({ type: "stallEnd", pos });
+      else resumeAll(pos);
     },
     // tap "I'm ready": the headphone check also unlocks sound on this phone, so the song can
     // start later from a network message. Resolves to the check's result.
@@ -495,6 +563,7 @@ export function useBattle() {
       doLobby();
     },
     pause: (pos) => {
+      setStall({ me: false, peer: false });
       send({ type: "pause", pos });
       doPause(pos, "me");
     },

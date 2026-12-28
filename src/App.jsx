@@ -45,6 +45,7 @@ import {
 import { useBattle } from "./tabs/karaoke/useBattle.js";
 import { BattleAlbum } from "./tabs/karaoke/BattleAlbum.jsx";
 import { YouTubeKaraoke } from "./tabs/karaoke/YouTubeKaraoke.jsx";
+import { YouTubeBattle } from "./tabs/karaoke/YouTubeBattle.jsx";
 import { Lessons } from "./tabs/lessons/Lessons.jsx";
 import { Learn } from "./tabs/practice/Learn.jsx";
 import { MatchTrainer } from "./tabs/tuner/MatchTrainer.jsx";
@@ -1103,6 +1104,11 @@ export function App() {
     battleSong.dur,
     battleCtl.state && battleCtl.state.code,
   ]);
+  // a YouTube battle has its own screen from the lobby to the results
+  const ytBattle =
+    karaMode === "battle" &&
+    !!battleCtl.state &&
+    battleCtl.state.kind === "youtube";
   // Karaoke screens that come before the song: pick a mode, then (for a battle) the room and lobby
   const karaScreen =
     tab !== "karaoke"
@@ -1113,11 +1119,13 @@ export function App() {
           ? "album"
           : karaMode === "youtube"
             ? "youtube"
-            : karaMode === "battle" && !battleCtl.state
-              ? "join"
-              : karaMode === "battle" && !battleCtl.state.started
-                ? "lobby"
-                : null;
+            : ytBattle
+              ? "ytbattle"
+              : karaMode === "battle" && !battleCtl.state
+                ? "join"
+                : karaMode === "battle" && !battleCtl.state.started
+                  ? "lobby"
+                  : null;
   return (
     <div className="wrap app-wrap flex flex-col gap-5">
       <header
@@ -1253,6 +1261,11 @@ export function App() {
       {karaScreen === "join" && (
         <BattleJoin ctl={battleCtl} onBack={() => setKaraMode(null)} />
       )}
+      {ytBattle && (
+        <div hidden={tab !== "karaoke"}>
+          <YouTubeBattle ctl={battleCtl} active={tab === "karaoke"} />
+        </div>
+      )}
       {karaScreen === "lobby" && (
         <BattleLobby
           ctl={battleCtl}
@@ -1379,7 +1392,7 @@ export function App() {
             onTakeReady={setLastTake}
             onPractice={practiceRange}
             {...musicProps}
-            battleCtl={karaMode === "battle" ? battleCtl : null}
+            battleCtl={karaMode === "battle" && !ytBattle ? battleCtl : null}
           />
         )}
       </div>

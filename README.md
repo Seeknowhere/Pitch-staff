@@ -11,7 +11,7 @@ A singing practice app for beginners and anyone who wants to improve their voice
 | **Lessons** | A 5-minute daily warm-up set to your range, plus step-by-step courses (Foundations, Pitch, more coming) with breathing, hiss, siren and note-matching exercises. Tracks your streak. |
 | **Tuner** | A live pitch meter. **Match a note** plays a note for you to sing back. **My range** finds your lowest and highest notes and your voice type. |
 | **Practice** | Load a song and learn it line by line: see the notes, loop a line, and use "Repeat after me" with feedback on each try. Also builds a practice plan from your weakest lines. |
-| **Karaoke** | Sing along over the instrumental with lyrics that light up in time with the song, then get a score. |
+| **Karaoke** | Sing along over the instrumental with lyrics that light up in time with the song, then get a score. **Battle a friend** on another phone, with your own song or a YouTube karaoke video. |
 | **Analyze** | Upload a recording of yourself and compare it with the original: a note-by-note chart, a score per line, timing and breath feedback, and your progress over time. |
 
 **Loading a song:** you can upload a vocal track and an instrumental, or upload a normal song and let Tono split it into vocals and music for you, or pick one from the sample library. Lyrics can be added from an `.lrc` file or found online.
