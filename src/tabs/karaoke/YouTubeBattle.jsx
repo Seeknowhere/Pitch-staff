@@ -194,21 +194,38 @@ export function YouTubeBattle({ ctl, active }) {
     warmVid.current = vid;
     setWarm("video");
   };
+  // YouTube doesn't tell apps when an ad is showing, so the singer says when the song is on.
+  // Until then this phone isn't ready, and the battle can't start.
+  const [onAir, setOnAir] = useState(false);
   useEffect(() => {
     if (warm !== "video") return;
-    const id = setInterval(() => {
-      if (warmVid.current !== loadedVid.current) return;
-      if (ytState() !== PLAYING || now() < 0.4) return;
-      hush();
-      yt.current.seekTo(0, true);
-      hush();
-      setWarm(null);
-      live.current.ctl.setVideoReady(warmVid.current);
-    }, 100);
-    return () => clearInterval(id);
+    const id = setInterval(
+      () =>
+        setOnAir(
+          warmVid.current === loadedVid.current && ytState() === PLAYING,
+        ),
+      200,
+    );
+    return () => {
+      clearInterval(id);
+      setOnAir(false);
+    };
   }, [warm]);
+  const songIsOn = () => {
+    hush();
+    yt.current.seekTo(0, true);
+    hush();
+    setWarm(null);
+    ctl.setVideoReady(warmVid.current);
+  };
   const meReady = !!vid && ctl.readyVideo() === vid;
   const peerReady = !!(peer && peer.ready && vid && peer.vid === vid);
+
+  // both singers are past their ads: the host's phone starts the 3-2-1 on both
+  const allReady = b.host && !b.started && meReady && peerReady;
+  useEffect(() => {
+    if (allReady) live.current.ctl.start();
+  }, [allReady]);
 
   // ---- the song: rounds, waiting for ads, staying together ----
   // want: what the video should be doing ("idle" | "wait" for the countdown | "play" | "pause")
@@ -315,6 +332,14 @@ export function YouTubeBattle({ ctl, active }) {
       playAt(atLocal, at);
     },
     finish,
+    // the friend's video is stuck and ours hasn't begun either (an ad on both phones):
+    // don't pause it, so this ad can be skipped too
+    stuckToo: () => {
+      const g = G.current;
+      if (g.want !== "play" || g.moved) return false;
+      g.stuck = true;
+      return true;
+    },
   });
   // the newest props and functions, for timers and events set up earlier
   const live = useRef({});
@@ -352,7 +377,8 @@ export function YouTubeBattle({ ctl, active }) {
         g.moved = true;
         if (g.stuck) {
           g.stuck = false;
-          return L.ctl.stallEnd(t);
+          // an ad right at the start: once both are past it, begin from the top
+          return L.ctl.stallEnd(t < 8 ? 0 : t);
         }
       } else if (!g.stuck) {
         // paused with YouTube's own button: pause both
@@ -544,9 +570,17 @@ export function YouTubeBattle({ ctl, active }) {
         <div className="battle-notice" aria-live="polite">
           <b>Now tap play on the video below</b>
           <span className="text-xs muted">
-            Let any ad finish. Tono stops the video by itself, and then you're
-            ready.
+            If there's an ad, skip it or let it finish. When the song itself is
+            playing, tap below.
           </span>
+          <button
+            className="btn btn-primary"
+            style={{ justifyContent: "center", minHeight: 48 }}
+            disabled={!onAir}
+            onClick={songIsOn}
+          >
+            No more ads, the song is playing
+          </button>
         </div>
       )}
       {/* always here, so the player isn't rebuilt between the lobby, the song and a rematch */}
@@ -621,30 +655,16 @@ export function YouTubeBattle({ ctl, active }) {
               </p>
             </>
           )}
-          {b.host ? (
-            <button
-              className="btn btn-primary"
-              style={{ justifyContent: "center", minHeight: 52, fontSize: 16 }}
-              disabled={!peer || !meReady || !peerReady}
-              onClick={ctl.start}
-            >
+          {meReady && (
+            <p className="text-sm muted" style={{ textAlign: "center" }}>
               {!peer
-                ? "Waiting for a friend…"
-                : !meReady
-                  ? "Get ready first"
-                  : !peerReady
-                    ? "Waiting for " + peer.name + " to be ready…"
-                    : "Start battle ⚔️"}
-            </button>
-          ) : (
-            peer &&
-            meReady && (
-              <p className="text-sm muted" style={{ textAlign: "center" }}>
-                {b.synced
-                  ? "Waiting for " + peer.name + " to start…"
-                  : "Syncing with " + peer.name + "…"}
-              </p>
-            )
+                ? "Waiting for a friend to join…"
+                : !peerReady
+                  ? "Waiting for " +
+                    peer.name +
+                    " to get past their ads. The battle starts by itself."
+                  : "Starting…"}
+            </p>
           )}
           <p className="text-xs muted" style={{ margin: 0 }}>
             Every 15 seconds is a round, scored on how in tune and steady you
@@ -733,7 +753,8 @@ export function YouTubeBattle({ ctl, active }) {
             <div className="battle-notice" aria-live="polite">
               <b>Your video is loading or showing an ad</b>
               <span className="text-xs muted">
-                {rival} is waiting. If it doesn't start, tap play on the video.
+                Skip it if you can. {rival} waits, and you both start again
+                together. If nothing plays, tap play on the video.
               </span>
             </div>
           ) : stall.peer ? (
@@ -771,6 +792,11 @@ export function YouTubeBattle({ ctl, active }) {
               >
                 Pause
               </button>
+              {pos < 30 && !b.paused && !b.stopReq && (
+                <button className="btn" onClick={() => ctl.resume(0)}>
+                  Start over together
+                </button>
+              )}
               <button
                 className="btn btn-ghost"
                 disabled={!!b.stopReq}
