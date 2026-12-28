@@ -3,6 +3,7 @@
 // and your own voice to keep.
 import React, { useEffect, useRef, useState } from "react";
 import { saveBlob } from "../../lib/audio.js";
+import { PhotoCollage, StarStage, pickStar, useCutouts } from "./Collage.jsx";
 
 const avg = (o) => {
   const v = Object.values(o);
@@ -57,6 +58,9 @@ export function BattleResults({
       : myAvg != null && theirAvg != null && myAvg !== theirAvg
         ? Math.sign(myAvg - theirAvg)
         : 0;
+  const photos = useCutouts(myPhotos, theirPhotos);
+  const starMe = pickStar(photos, true),
+    starThem = pickStar(photos, false);
   const stats = [
     [unit === "round" ? "Rounds won" : "Lines won", you, opp],
     ["Overall score", myAvg, theirAvg, "%"],
@@ -72,7 +76,9 @@ export function BattleResults({
     >
       <div
         className={
-          "battle-win " + (result > 0 ? "you" : result < 0 ? "opp" : "tie")
+          "battle-win " +
+          (photos.length ? "starred " : "") +
+          (result > 0 ? "you" : result < 0 ? "opp" : "tie")
         }
       >
         <span className="battle-win-emoji" aria-hidden="true">
@@ -98,6 +104,13 @@ export function BattleResults({
           </span>
         </span>
         {result < 0 && <span className="text-sm muted">Rematch?</span>}
+        <StarStage
+          me={starMe}
+          them={starThem}
+          result={result}
+          myName={myName}
+          rivalName={rivalName}
+        />
       </div>
 
       <div className="battle-stats" role="table" aria-label="Head to head">
@@ -135,15 +148,6 @@ export function BattleResults({
         <p className="text-xs muted" style={{ margin: 0, textAlign: "center" }}>
           {note}
         </p>
-      )}
-
-      {(myPhotos.length > 0 || theirPhotos.length > 0) && (
-        <CandidPhotos
-          myName={myName}
-          rivalName={rivalName}
-          mine={myPhotos}
-          theirs={theirPhotos}
-        />
       )}
 
       {highlights && (highlights.waiting || highlights.items.length > 0) && (
@@ -257,46 +261,13 @@ export function BattleResults({
           </button>
         </div>
       </div>
+      <PhotoCollage
+        photos={photos.filter((p) => p !== starMe && p !== starThem)}
+        busy={photos.some((p) => !p.done)}
+        myName={myName}
+        rivalName={rivalName}
+      />
     </section>
-  );
-}
-
-// "Caught singing": the surprise photos from both phones; tap one to see it big
-function CandidPhotos({ myName, rivalName, mine, theirs }) {
-  const [big, setBig] = useState(null);
-  const row = (who, list, cls) =>
-    list.length > 0 && (
-      <div className="flex flex-col gap-1">
-        <span className={"text-xs font-semibold " + cls}>{who}</span>
-        <div className="candid-row">
-          {list.map((u, i) => (
-            <button
-              key={u}
-              className="candid"
-              onClick={() => setBig(u)}
-              aria-label={"Photo " + (i + 1) + " of " + who}
-            >
-              <img src={u} alt="" />
-            </button>
-          ))}
-        </div>
-      </div>
-    );
-  return (
-    <div className="flex flex-col gap-2">
-      <span className="label">📸 Caught singing</span>
-      {row(myName, mine, "you")}
-      {row(rivalName, theirs, "opp")}
-      {big && (
-        <button
-          className="candid-big"
-          onClick={() => setBig(null)}
-          aria-label="Close photo"
-        >
-          <img src={big} alt="" />
-        </button>
-      )}
-    </div>
   );
 }
 

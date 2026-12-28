@@ -1,0 +1,7 @@
+Photo cutouts in Tono
+
+Engine: MediaPipe Tasks Vision 1.5.0 by Google (Apache-2.0), see LICENSE-mediapipe.txt and NOTICE-mediapipe.txt.
+vision.wasm.gz is its vision_wasm_internal.wasm, compressed.
+Model: selfie_segmentation.tflite from @mediapipe/selfie_segmentation by Google (Apache-2.0).
+Changed for Tono: input scale and label details were added to the file (selfie.tflite). The model itself is unchanged.
+https://github.com/google-ai-edge/mediapipe

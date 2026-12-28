@@ -180,6 +180,18 @@ export function SettingsPanel({
             "(MIT licence), run with ONNX Runtime. Thanks to UVR and its\n        developers."
           }
         </p>
+        <p className="text-xs muted">
+          Battle photo cutouts use{" "}
+          <a
+            href="https://github.com/google-ai-edge/mediapipe"
+            target="_blank"
+            rel="noopener"
+            style={{ color: "var(--accent)" }}
+          >
+            MediaPipe
+          </a>{" "}
+          by Google (Apache 2.0 licence). It runs on your phone.
+        </p>
       </div>
     </section>
   );

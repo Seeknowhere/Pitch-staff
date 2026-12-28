@@ -1200,8 +1200,8 @@ export function Karaoke({
   const camConstraints = {
     video: {
       facingMode: "user",
-      width: { ideal: 640 },
-      height: { ideal: 480 },
+      width: { ideal: 1280 },
+      height: { ideal: 960 },
     },
     audio: false,
   };
@@ -1246,7 +1246,7 @@ export function Karaoke({
   const snap = () => {
     const v = cam.current.video;
     if (!v || !v.videoWidth) return;
-    const w = Math.min(480, v.videoWidth),
+    const w = Math.min(720, v.videoWidth),
       h = Math.round((w * v.videoHeight) / v.videoWidth);
     const cv = document.createElement("canvas");
     cv.width = w;

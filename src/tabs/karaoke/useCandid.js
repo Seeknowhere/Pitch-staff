@@ -5,8 +5,8 @@ import { useEffect, useRef, useState } from "react";
 const WANT = {
   video: {
     facingMode: "user",
-    width: { ideal: 640 },
-    height: { ideal: 480 },
+    width: { ideal: 1280 },
+    height: { ideal: 960 },
   },
   audio: false,
 };
@@ -69,7 +69,7 @@ export function useCandid(onPhoto) {
     const { video: v, at } = cam.current;
     if (!v || !v.videoWidth || !at.length || t < at[0]) return;
     at.shift();
-    const w = Math.min(480, v.videoWidth),
+    const w = Math.min(720, v.videoWidth),
       h = Math.round((w * v.videoHeight) / v.videoWidth);
     const cv = document.createElement("canvas");
     cv.width = w;
