@@ -31,9 +31,9 @@ export function useBattle() {
   const [sharePhotos, setSharePhotosState] = useState(
     () => loadJSON("tono.battle.photos", true) !== false,
   );
-  // a 3-second silent video clip of me; off until you turn it on
+  // a 3-second silent video clip of me, on unless you've turned it off
   const [shareClip, setShareClipState] = useState(
-    () => loadJSON("tono.battle.clip", false) === true,
+    () => loadJSON("tono.battle.clip", true) !== false,
   );
   const [shareHL, setShareHLState] = useState(
     () => loadJSON("tono.battle.highlights", true) !== false,
