@@ -1,16 +1,22 @@
 // YouTube battle: both phones play the same karaoke video in YouTube's own player, and each
 // phone scores its own singer in 15-second rounds (see lib/voiceScore.js).
-// Tono never touches the video's sound, and nobody's voice is recorded or sent.
+// Tono never touches the video's sound. With "Battle remix" on, your voice is recorded and the
+// part used in the remix is sent to the other singer.
 // Stays on screen from the lobby to the results, so the video keeps its permission to play.
 import { useEffect, useRef, useState } from "react";
 import { BackLink, PlayerRow } from "./BattleLobby.jsx";
 import { BattleResults } from "./BattleResults.jsx";
+import { pickRemix } from "./battleHighlights.js";
+import { playVoices, renderVoices, unpackClip } from "./voiceRemix.js";
 import { VideoPicker } from "./YouTubeKaraoke.jsx";
 import { useCandid } from "./useCandid.js";
 import { detectPitch } from "../../lib/pitch.js";
 import { SETTINGS, micGate, getMicStream } from "../../lib/settings.js";
 import { midiInfo } from "../../lib/music.js";
 import { loadYouTube } from "../../lib/youtube.js";
+import { loadJSON } from "../../lib/storage.js";
+import { makeTape } from "../../lib/voiceTape.js";
+import { saveBattle } from "../../lib/battleAlbum.js";
 import {
   ROUND,
   countedRounds,
@@ -25,6 +31,7 @@ const PLAYING = 1,
 const START_GRACE = 2500; // ms a video may take to get going before it counts as stuck
 const STUCK = 1200; // ms without moving, once it's playing
 const LAST_ROUND = 5; // a leftover shorter than this (seconds) isn't a round
+const VOICE_WAIT = 15000; // how long to wait for the friend's voice for the remix
 const RESULT_WAIT = 6000; // how long to wait for the friend's last round
 
 const mean = (o) => {
@@ -102,7 +109,7 @@ export function YouTubeBattle({ ctl, active }) {
     if (!vid) hush();
   }, [vid]);
 
-  // ---- your mic: only listened to, never recorded ----
+  // ---- your mic: always listened to, and recorded only when "Battle remix" is on ----
   const mic = useRef({});
   const [note, setNote] = useState(null);
   const [level, setLevel] = useState(0);
@@ -133,6 +140,15 @@ export function YouTubeBattle({ ctl, active }) {
       m.src = m.ctx.createMediaStreamSource(stream);
       m.src.connect(m.an);
       m.buf = new Float32Array(m.an.fftSize);
+      m.tape = makeTape(m.ctx, m.src);
+      // the delay this phone and these headphones add, same as solo YouTube karaoke
+      const tr = stream.getAudioTracks()[0];
+      const inLat =
+        (tr && tr.getSettings && tr.getSettings().latency) ||
+        m.ctx.baseLatency ||
+        0.01;
+      const outLat = m.ctx.outputLatency || m.ctx.baseLatency || 0.02;
+      m.lat = Math.max(0.05, Math.min(0.5, inLat + outLat + 0.04));
       return true;
     } catch {
       return false;
@@ -253,6 +269,7 @@ export function YouTubeBattle({ ctl, active }) {
     const g = G.current;
     clearTimers();
     g.want = "wait";
+    if (mic.current.tape) mic.current.tape.split();
     if (yt.current) {
       hush();
       yt.current.seekTo(at, true);
@@ -293,6 +310,7 @@ export function YouTubeBattle({ ctl, active }) {
     g.want = "idle";
     hush();
     candid.close();
+    if (mic.current.tape) mic.current.tape.stop();
     const left = g.last - g.scored * ROUND;
     if (left >= LAST_ROUND) judge(g.scored++, Math.min(ROUND, left));
     setNote(null);
@@ -313,6 +331,10 @@ export function YouTubeBattle({ ctl, active }) {
       setWaited(false);
       candid.clear();
       const { ctl: c } = live.current;
+      live.current.stopRemix();
+      const { tape } = mic.current;
+      if (tape && c.shareHL) tape.start();
+      else if (tape) tape.clear();
       if (c.sharePhotos && c.state && c.state.cam === "ok" && yt.current)
         candid.open(yt.current.getDuration() || 180);
       playAt(atLocal, 0);
@@ -343,7 +365,7 @@ export function YouTubeBattle({ ctl, active }) {
   });
   // the newest props and functions, for timers and events set up earlier
   const live = useRef({});
-  live.current = { ctl, finish, judge, candid };
+  live.current = { ctl, finish, judge, candid, stopRemix };
 
   // listen and watch the video about 25 times a second
   useEffect(() => {
@@ -375,6 +397,7 @@ export function YouTubeBattle({ ctl, active }) {
         g.last = Math.max(g.last, t);
         g.lastMove = clock;
         g.moved = true;
+        if (mic.current.tape) mic.current.tape.mark(t);
         if (g.stuck) {
           g.stuck = false;
           // an ad right at the start: once both are past it, begin from the top
@@ -412,6 +435,7 @@ export function YouTubeBattle({ ctl, active }) {
   useEffect(() => {
     const away = () => {
       const g = G.current;
+      live.current.stopRemix();
       if (g.want === "play" || g.want === "wait")
         live.current.ctl.pause(g.last || 0);
     };
@@ -427,6 +451,8 @@ export function YouTubeBattle({ ctl, active }) {
   // back in the lobby: stop everything from the last song
   useEffect(() => {
     if (b.started) return;
+    live.current.stopRemix();
+    if (mic.current.tape) mic.current.tape.clear();
     clearTimers();
     G.current.want = "idle";
     hush();
@@ -445,6 +471,7 @@ export function YouTubeBattle({ ctl, active }) {
   useEffect(
     () => () => {
       clearTimers();
+      live.current.stopRemix();
       closeMic();
       if (yt.current && yt.current.destroy) yt.current.destroy();
       yt.current = null;
@@ -475,6 +502,214 @@ export function YouTubeBattle({ ctl, active }) {
   const results = b.started && done && (b.peerFinal || waited || !peer);
   const onStage = b.started && !done;
   const stall = b.stall || {};
+
+  // ---- battle remix: up to a minute of the song, each round sung by whoever won it ----
+  const bothDone = !!(b.started && done && b.peerFinal);
+  const endAt = G.current.last;
+  const rounds = [];
+  Object.keys(c.mine).forEach((k) => {
+    rounds[k] = {
+      start: k * ROUND,
+      end: (+k + 1) * ROUND,
+      text: "Round " + (+k + 1),
+    };
+  });
+  const remix = bothDone ? pickRemix(c.mine, c.theirs, rounds) : null;
+  const [voiceWaitOver, setVoiceWaitOver] = useState(false);
+  const sentRound = useRef(-1);
+  const myVoice = (rx) =>
+    mic.current.tape
+      ? mic.current.tape.voice(
+          rx.t0,
+          rx.t1,
+          mic.current.lat + loadJSON("tono.yt.timing.v1", 0),
+        )
+      : null;
+  const theirClip = b.theirClips ? b.theirClips.remix : null;
+  const reel = useRef({}); // the newest numbers, for the timers below
+  reel.current = { remix, myVoice, shareHL: ctl.shareHL, round: b.round };
+  useEffect(() => {
+    if (!bothDone) {
+      setVoiceWaitOver(false);
+      return;
+    }
+    // a moment for the last round's score to arrive, so both phones pick the same stretch
+    const t1 = setTimeout(() => {
+      const R = reel.current;
+      if (sentRound.current === R.round || !R.remix || !R.shareHL) return;
+      sentRound.current = R.round;
+      const v = R.myVoice(R.remix);
+      if (v) live.current.ctl.sendClip("remix", v.sr, v.data);
+    }, 1500);
+    const t2 = setTimeout(() => setVoiceWaitOver(true), VOICE_WAIT);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, [bothDone, b.round]);
+  const remixWaiting = !!(
+    remix &&
+    peer &&
+    peer.hl &&
+    !theirClip &&
+    !voiceWaitOver
+  );
+  // both voices, cut to where the song really ended; null if there's no voice at all
+  const makeRemix = () => {
+    if (!remix) return null;
+    const mineV = ctl.shareHL ? myVoice(remix) : null,
+      theirsV = unpackClip(theirClip);
+    if (!mineV && !theirsV) return null;
+    const t1 = Math.min(remix.t1, Math.max(endAt, remix.t0 + 1));
+    return {
+      t0: remix.t0,
+      t1,
+      dur: t1 - remix.t0,
+      mine: mineV,
+      theirs: theirsV,
+      segs: remix.segs
+        .filter((s) => s.from < t1)
+        .map((s) => ({
+          text: s.text,
+          who: s.who,
+          from: s.from - remix.t0,
+          to: Math.min(s.to, t1) - remix.t0,
+        })),
+    };
+  };
+  const mixOpts = () => {
+    const m = loadJSON("pitchstaff.karaout.v1", { v: 1, m: 0.75, verb: true });
+    return { vol: m.v, verb: m.verb, music: m.m };
+  };
+  const [hlNow, setHlNow] = useState(null);
+  const playing = useRef(null); // { stop() } while the remix plays
+  function stopRemix() {
+    const p = playing.current;
+    if (!p) return;
+    playing.current = null;
+    p.stop();
+    hush();
+    if (yt.current && yt.current.setVolume) yt.current.setVolume(100);
+    setHlNow(null);
+  }
+  // the video plays the music in YouTube's own player and the voices follow it: they start,
+  // pause and jump with it, and get back in line if it stutters
+  const playRemix = () => {
+    const r = makeRemix(),
+      { ctx } = mic.current;
+    if (!r || !ctx || !yt.current) return;
+    stopRemix();
+    ctx.resume().catch(() => {});
+    const opts = mixOpts();
+    let quiet = null, // stops the voices that are playing now
+      at = 0,
+      skip = 0,
+      seen = -1;
+    const hold = () => {
+      if (quiet) quiet();
+      quiet = null;
+    };
+    const id = setInterval(() => {
+      const v = now(),
+        st = ytState();
+      if (st !== PLAYING) {
+        hold();
+        if (st === ENDED && seen >= 0) stopRemix();
+        return;
+      }
+      if (v === seen) return;
+      const first = seen < 0;
+      // still showing the old spot, or an ad with its own clock
+      if (first && (v < r.t0 - 0.5 || v > r.t0 + 5)) return;
+      seen = v;
+      if (v >= r.t1) return stopRemix();
+      const want = v - r.t0,
+        have = skip + ctx.currentTime - at;
+      if (want < 0) return;
+      if (!quiet || Math.abs(have - want) > 0.15) {
+        hold();
+        at = ctx.currentTime + 0.02;
+        skip = want + 0.02;
+        quiet = playVoices(ctx, r, { ...opts, at, skip });
+      }
+      const sg = r.segs.find((s) => want >= s.from && want < s.to);
+      if (sg) {
+        const who = !r.mine
+          ? rival
+          : !r.theirs
+            ? "You"
+            : sg.who > 0
+              ? "You"
+              : sg.who < 0
+                ? rival
+                : "Both of you";
+        setHlNow("🎤 " + who + " · " + sg.text);
+      }
+    }, 40);
+    playing.current = {
+      stop: () => {
+        clearInterval(id);
+        hold();
+      },
+    };
+    setHlNow("Starting the video…");
+    if (yt.current.setVolume)
+      yt.current.setVolume(Math.round(Math.min(1, opts.music) * 100));
+    yt.current.seekTo(r.t0, true);
+    yt.current.playVideo();
+  };
+  const hearing = hlNow != null;
+  const stageRef = useRef(null);
+  useEffect(() => {
+    if (hearing && stageRef.current)
+      stageRef.current.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [hearing]);
+
+  // ---- battle album: saved only when both singers tapped "Save to album" ----
+  const [albumState, setAlbumState] = useState(null); // null | "saving" | "saved" | "failed"
+  const savedRound = useRef(-1);
+  const keepBoth = !!(b.keep && b.keep.me && b.keep.peer);
+  useEffect(() => setAlbumState(null), [b.round, b.started]);
+  useEffect(() => {
+    if (!keepBoth || remixWaiting || !bothDone) return;
+    if (savedRound.current === b.round) return;
+    savedRound.current = b.round;
+    setAlbumState("saving");
+    (async () => {
+      try {
+        const r = makeRemix();
+        const blob = r && (await renderVoices(r, mixOpts()).catch(() => null));
+        const perfect = (o) => Object.values(o).filter((x) => x >= 90).length;
+        await saveBattle({
+          id: Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+          at: Date.now(),
+          kind: "youtube",
+          myName: ctl.myName.trim() || "You",
+          rival,
+          song: shown ? shown.title : "",
+          result: Math.sign(won - lost) || Math.sign(you - opp),
+          you: won,
+          opp: lost,
+          myAvg: you,
+          theirAvg: opp,
+          myPerfect: perfect(c.mine),
+          theirPerfect: perfect(c.theirs),
+          myCombo: null,
+          theirCombo: null,
+          myPhotos: candid.files(),
+          theirPhotos: ctl.theirPhotoBlobs(),
+          remix: blob || null,
+          remixDur: blob ? r.dur : 0,
+          remixSegs: blob
+            ? r.segs.map(({ from, to, who }) => ({ from, to, who }))
+            : [],
+        });
+        setAlbumState("saved");
+      } catch {
+        setAlbumState("failed");
+      }
+    })();
+  }, [keepBoth, remixWaiting, bothDone]);
 
   return (
     <section
@@ -538,10 +773,26 @@ export function YouTubeBattle({ ctl, active }) {
               <span className="text-xs muted">
                 Tono snaps 3 surprise photos of you while you sing and shows
                 them on the results. Only {peer ? peer.name : "your friend"}{" "}
-                sees them, and they aren't kept.
+                sees them, and they're only kept if you both save the battle.
                 {ctl.sharePhotos &&
                   b.cam === "denied" &&
                   " The camera isn't allowed, so no photos of you this time."}
+              </span>
+            </span>
+          </label>
+          <label className="battle-opt">
+            <input
+              type="checkbox"
+              checked={ctl.shareHL}
+              onChange={(e) => ctl.setShareHL(e.target.checked)}
+            />
+            <span className="flex flex-col">
+              <span className="font-semibold">🎧 Battle remix</span>
+              <span className="text-xs muted">
+                Your voice is recorded so the results can replay part of the
+                video with each round sung by whoever won it. Only{" "}
+                {peer ? peer.name : "your friend"} hears it, and it's only kept
+                if you both save the battle.
               </span>
             </span>
           </label>
@@ -584,11 +835,22 @@ export function YouTubeBattle({ ctl, active }) {
         </div>
       )}
       {/* always here, so the player isn't rebuilt between the lobby, the song and a rematch */}
-      <div hidden={!shown || results}>
+      <div hidden={!shown || (results && !hearing)} ref={stageRef}>
         <div className="yt-frame">
           <div ref={box}></div>
         </div>
       </div>
+      {results && hearing && (
+        <div className="battle-notice" aria-live="polite">
+          <b>{hlNow}</b>
+          <span className="text-xs muted">
+            If there's an ad, skip it. The voices start with the song.
+          </span>
+          <button className="btn" onClick={stopRemix}>
+            ■ Stop
+          </button>
+        </div>
+      )}
       {shown && !results && (
         <h2
           className="display font-bold"
@@ -817,7 +1079,18 @@ export function YouTubeBattle({ ctl, active }) {
       {results && (
         <BattleResults
           unit="round"
-          canSave={false}
+          voicesOnly
+          highlights={
+            remix && (ctl.shareHL || theirClip || remixWaiting)
+              ? { items: [remix], waiting: remixWaiting }
+              : null
+          }
+          hlNow={hlNow}
+          onPlayHighlights={playRemix}
+          onStopHighlights={stopRemix}
+          keep={b.keep}
+          albumState={albumState}
+          onKeep={ctl.keepBattle}
           note="Scored on voice control (in tune, steady, how much you sang), not on the song's real notes."
           myName={ctl.myName.trim() || "You"}
           rivalName={rival}
