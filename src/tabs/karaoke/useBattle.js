@@ -12,6 +12,9 @@ import {
   toB64,
 } from "../../lib/songShare.js";
 
+export const CHAT_MAX = 200; // letters in one chat message
+const CHAT_KEEP = 100; // messages kept on screen
+
 // state: { code, host, status, peer: { name, host, song, dur, ready } | null, lastName,
 //          started, round, synced, lines: { lineIndex: friend's score },
 //          paused: { by: "me" | "peer", pos } | null,
@@ -22,6 +25,7 @@ import {
 //          theirPhotos: [object URL] (their candid photos), cam: "ok" | "denied" | null,
 //          theirFlip: Blob | null (their video clip, see lib/flipbook.js),
 //          kind: "song" | "youtube" (the host chooses; null for a guest until they see the host),
+//          chat: [{ id, me, text, emoji }], finished (this phone's song is over),
 //          stall: { me, peer } (YouTube: whose video is showing an ad or loading) } | null
 export function useBattle() {
   const [state, setState] = useState(null);
@@ -51,7 +55,9 @@ export function useBattle() {
     yt: null, // host, YouTube battle: the video you picked, { id, title }
     vid: null, // the video this phone has ready
     bad: null, // a video that won't play on this phone
+    chat: true, // this version of Tono can chat
   });
+  const chatId = useRef(0);
   // Karaoke registers its player here: prepare() (headphone check + unlock sound, from a tap),
   // setHpMode(mode) and start(atMs), so either phone can start the song at a shared moment
   const player = useRef(null);
@@ -84,6 +90,12 @@ export function useBattle() {
   const clearStopTimer = () => {
     clearTimeout(stopTimer.current);
     stopTimer.current = null;
+  };
+  const addChat = (mine, text, emoji) => {
+    const msg = { id: ++chatId.current, me: mine, text, emoji: !!emoji };
+    setState(
+      (b) => b && { ...b, chat: [...(b.chat || []), msg].slice(-CHAT_KEEP) },
+    );
   };
   // both phones pause at the same spot; resuming is a synced 3-2-1 from there
   const setStall = (next) => {
@@ -132,6 +144,7 @@ export function useBattle() {
         b && {
           ...b,
           started: false,
+          finished: false,
           paused: null,
           stopReq: null,
           peerFinal: null,
@@ -344,6 +357,7 @@ export function useBattle() {
         b && {
           ...b,
           started: true,
+          finished: false,
           paused: null,
           stopReq: null,
           peerFinal: null,
@@ -389,6 +403,7 @@ export function useBattle() {
       started: false,
       round: 0,
       lines: {},
+      chat: [],
       synced: host,
       kind: kind || null,
     });
@@ -450,6 +465,11 @@ export function useBattle() {
           setStall({ peer: false });
           // both recovered at the same moment: the host restarts the song
           if (!stalls.current.me && host) resumeAll(m.pos);
+        } else if (m.type === "chat") {
+          const text = String(m.text || "")
+            .trim()
+            .slice(0, CHAT_MAX);
+          if (text) addChat(false, text, m.emoji);
         } else if (m.type === "stopOk") doFinish();
         else if (m.type === "stopNo") {
           clearStopTimer();
@@ -560,7 +580,18 @@ export function useBattle() {
     // host: start both phones 3.5 s from now (time enough for the message to arrive)
     start: startAll,
     // your end-of-song stats the other phone can't work out itself (line scores it already has)
-    sendFinal: (stats) => send({ type: "final", stats }),
+    sendFinal: (stats) => {
+      send({ type: "final", stats });
+      setState((b) => b && { ...b, finished: true });
+    },
+    // -> whether it was sent
+    sendChat: (words, emoji) => {
+      const text = words.trim().slice(0, CHAT_MAX);
+      if (!text || !net.current || !(state && state.peer)) return false;
+      send({ type: "chat", text, emoji: !!emoji });
+      addChat(true, text, emoji);
+      return true;
+    },
     // "Save to album": each phone saves its own copy once both have tapped it
     keepBattle: () => {
       keep.current = { ...keep.current, me: true };

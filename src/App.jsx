@@ -46,6 +46,7 @@ import { useBattle } from "./tabs/karaoke/useBattle.js";
 import { BattleAlbum } from "./tabs/karaoke/BattleAlbum.jsx";
 import { YouTubeKaraoke } from "./tabs/karaoke/YouTubeKaraoke.jsx";
 import { YouTubeBattle } from "./tabs/karaoke/YouTubeBattle.jsx";
+import { BattleChat } from "./tabs/karaoke/BattleChat.jsx";
 import { Lessons } from "./tabs/lessons/Lessons.jsx";
 import { Learn } from "./tabs/practice/Learn.jsx";
 import { MatchTrainer } from "./tabs/tuner/MatchTrainer.jsx";
@@ -1265,6 +1266,13 @@ export function App() {
       )}
       {karaScreen === "join" && (
         <BattleJoin ctl={battleCtl} onBack={() => setKaraMode(null)} />
+      )}
+      {karaMode === "battle" && battleCtl.state && (
+        <BattleChat
+          key={battleCtl.state.code}
+          ctl={battleCtl}
+          active={tab === "karaoke"}
+        />
       )}
       {ytBattle && (
         <div hidden={tab !== "karaoke"}>
