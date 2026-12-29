@@ -1,6 +1,6 @@
 // Live karaoke battles between two phones, over Supabase Realtime.
 // No database tables: each battle is a broadcast channel named after its room code.
-// Names, song length and scores travel between phones, plus voice clips and photos when those
+// Names, song length, scores and chat messages travel between phones, plus voice clips and photos when those
 // options are on, and the song file if a friend asks for it. Nothing is stored on the server.
 import { createClient } from "@supabase/supabase-js";
 
