@@ -1,5 +1,6 @@
 // App-wide settings: A4 tuning, mic sensitivity, mic choice, AI notes.
 import { useState, useEffect } from "react";
+import { AccountSection } from "./AccountSection.jsx";
 import { saveSettings, SETTINGS } from "../lib/settings.js";
 
 export function SettingsPanel({
@@ -39,6 +40,7 @@ export function SettingsPanel({
           Done
         </button>
       </div>
+      <AccountSection />
       <div className="flex flex-col gap-2">
         <span className="label">Tuning reference (A4)</span>
         <div className="flex flex-wrap items-center gap-2">
