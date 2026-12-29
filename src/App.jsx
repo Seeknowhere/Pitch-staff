@@ -7,6 +7,7 @@ import {
   useLayoutEffect,
 } from "react";
 import { Icon } from "./components/Icon.jsx";
+import { cameFromSignIn } from "./lib/account.js";
 import { SettingsPanel } from "./components/SettingsPanel.jsx";
 import { Sheet } from "./components/Sheet.jsx";
 import { InstallTip } from "./components/InstallTip.jsx";
@@ -80,7 +81,8 @@ export function App() {
   const matchHook = useRef(null);
   const [matchTarget, setMatchTarget] = useState(null);
   const [matchStatus, setMatchStatus] = useState(null);
-  const [showSettings, setShowSettings] = useState(false);
+  // back from Google sign-in: show Settings, where the account is
+  const [showSettings, setShowSettings] = useState(cameFromSignIn);
   const [handoff, setHandoff] = useState(null);
   const [lastTake, setLastTake] = useState(null);
   const [setupOpen, setSetupOpen] = useState(false);

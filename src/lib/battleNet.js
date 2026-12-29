@@ -2,14 +2,7 @@
 // No database tables: each battle is a broadcast channel named after its room code.
 // Names, song length, scores and chat messages travel between phones, plus voice clips and photos when those
 // options are on, and the song file if a friend asks for it. Nothing is stored on the server.
-import { createClient } from "@supabase/supabase-js";
-
-const SUPABASE_URL = "https://hfppyeopomuggsdqtuuz.supabase.co";
-// publishable key: safe to ship in the app (it can't read or write any tables)
-const SUPABASE_KEY = "sb_publishable_BVcu6fPk2CDYsTLw5-qxgw_fpUBV5-7";
-
-let client = null;
-const sb = () => client || (client = createClient(SUPABASE_URL, SUPABASE_KEY));
+import { sb } from "./supabase.js";
 
 export const makeCode = () => String(1000 + Math.floor(Math.random() * 9000));
 
